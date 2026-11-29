@@ -60,8 +60,9 @@ final class ShortcutLock: LockMethod {
 
     func lock() -> Bool {
         guard canLock, let source = CGEventSource(stateID: .hidSystemState),
-              let down = CGEvent(keyboardEventSource: source, virtualKey: qKeyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: qKeyCode, keyDown: false) else {
+            let down = CGEvent(keyboardEventSource: source, virtualKey: qKeyCode, keyDown: true),
+            let up = CGEvent(keyboardEventSource: source, virtualKey: qKeyCode, keyDown: false)
+        else {
             return false
         }
         let flags: CGEventFlags = [.maskControl, .maskCommand]

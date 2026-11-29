@@ -144,7 +144,7 @@ struct Sparkline: View {
             }
         }
         .chartYScale(domain: -100 ... -30)
-        .chartXScale(domain: start ... now)
+        .chartXScale(domain: start...now)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .clipped()

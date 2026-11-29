@@ -23,21 +23,25 @@ enum SnapshotRenderer {
         let appearances: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
         for (suffix, name) in appearances {
             guard let appearance = NSAppearance(named: name) else { continue }
-            render(MenuPopover(model: model), size: fittingSize(MenuPopover(model: model), width: 350),
-                   appearance: appearance, to: directory.appendingPathComponent("menu-\(suffix).png"))
+            render(
+                MenuPopover(model: model), size: fittingSize(MenuPopover(model: model), width: 350),
+                appearance: appearance, to: directory.appendingPathComponent("menu-\(suffix).png"))
             for section in SettingsSection.allCases {
                 model.settingsSection = section
-                render(SettingsView(model: model), size: CGSize(width: 920, height: 700),
-                       appearance: appearance, to: directory.appendingPathComponent("settings-\(section.rawValue)-\(suffix).png"))
+                render(
+                    SettingsView(model: model), size: CGSize(width: 920, height: 700),
+                    appearance: appearance, to: directory.appendingPathComponent("settings-\(section.rawValue)-\(suffix).png"))
             }
-            render(OnboardingView(model: model, onFinish: {}), size: CGSize(width: 700, height: 620),
-                   appearance: appearance, to: directory.appendingPathComponent("onboarding-\(suffix).png"))
+            render(
+                OnboardingView(model: model, onFinish: {}), size: CGSize(width: 700, height: 620),
+                appearance: appearance, to: directory.appendingPathComponent("onboarding-\(suffix).png"))
             let warning = WarningModel()
             warning.remaining = 3
             warning.total = 5
             warning.deviceName = model.deviceName
-            render(WarningView(model: warning), size: CGSize(width: 900, height: 560),
-                   appearance: appearance, to: directory.appendingPathComponent("warning-\(suffix).png"))
+            render(
+                WarningView(model: warning), size: CGSize(width: 900, height: 560),
+                appearance: appearance, to: directory.appendingPathComponent("warning-\(suffix).png"))
         }
     }
 

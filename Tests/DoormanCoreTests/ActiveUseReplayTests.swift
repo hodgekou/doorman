@@ -8,8 +8,8 @@ import Testing
 @Suite("活跃使用回放")
 struct ActiveUseReplayTests {
     struct Step {
-        var rssi: Int?          // nil = 这一秒没有样本
-        var input: Bool         // 这一秒有键鼠输入
+        var rssi: Int?  // nil = 这一秒没有样本
+        var input: Bool  // 这一秒有键鼠输入
     }
 
     /// 返回会调用系统锁屏的次数。
@@ -24,9 +24,10 @@ struct ActiveUseReplayTests {
         func handleGate(_ effects: [GateEffect], now: Instant) {
             for case .execute(let round, let start) in effects {
                 if injectInputAfterRelease { lastInputAt = now }
-                let decision = ExecutionCheck.evaluate(round: round, currentRoundID: gate.currentRoundID,
-                                                       session: .unlocked, lastInputAt: lastInputAt,
-                                                       warningStartedAt: start)
+                let decision = ExecutionCheck.evaluate(
+                    round: round, currentRoundID: gate.currentRoundID,
+                    session: .unlocked, lastInputAt: lastInputAt,
+                    warningStartedAt: start)
                 switch decision {
                 case .proceed:
                     lockCalls += 1
@@ -58,21 +59,24 @@ struct ActiveUseReplayTests {
 
     @Test("持续打字时手表被挡住：0 次锁屏调用")
     func typingWhileBlocked() {
-        let steps = [Step(rssi: -55, input: true)]
+        let steps =
+            [Step(rssi: -55, input: true)]
             + Array(repeating: Step(rssi: -88, input: true), count: 120)
         #expect(replay(steps) == 0)
     }
 
     @Test("持续打字时信号骤失（失联路径）：0 次锁屏调用")
     func typingWhileSignalLost() {
-        let steps = [Step(rssi: -55, input: true)]
+        let steps =
+            [Step(rssi: -55, input: true)]
             + Array(repeating: Step(rssi: nil, input: true), count: 120)
         #expect(replay(steps) == 0)
     }
 
     @Test("放行后、执行前注入输入：0 次锁屏调用")
     func inputBetweenReleaseAndExecute() {
-        let steps = [Step(rssi: -55, input: true)]
+        let steps =
+            [Step(rssi: -55, input: true)]
             + Array(repeating: Step(rssi: -90, input: false), count: 60)
         #expect(replay(steps, injectInputAfterRelease: true) == 0)
     }
@@ -89,7 +93,8 @@ struct ActiveUseReplayTests {
 
     @Test("真的走开：锁屏一次")
     func walkingAwayLocksOnce() {
-        let steps = [Step(rssi: -55, input: true)]
+        let steps =
+            [Step(rssi: -55, input: true)]
             + Array(repeating: Step(rssi: -90, input: false), count: 60)
         #expect(replay(steps) == 1)
     }

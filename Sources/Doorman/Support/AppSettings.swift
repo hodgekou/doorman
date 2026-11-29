@@ -133,33 +133,46 @@ struct AppSettings: Codable, Equatable {
 
     static let presentRange = -75 ... -40
     static let leaveRange = -95 ... -60
-    static let leaveDelayRange = 2 ... 60
-    static let signalTimeoutRange = 15 ... 300
-    static let idleRange = 3 ... 120
-    static let warningRange = 3 ... 15
+    static let leaveDelayRange = 2...60
+    static let signalTimeoutRange = 15...300
+    static let idleRange = 3...120
+    static let warningRange = 3...15
 
     init() {}
 
+    /// 逐字段宽容解码：某个字段缺失、类型不对，或是当前版本不认识的枚举值（例如从新版本降级）时，
+    /// 只回退这一个字段，保留其余设置和已绑定的设备。否则一个坏字段会让整份设置解码失败。
+    /// 普通字段回退到默认值；锁屏方式和自动锁屏开关读不懂时回退到「不锁屏」。
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AppSettings()
-        language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
-        boundDeviceID = try c.decodeIfPresent(UUID.self, forKey: .boundDeviceID)
-        boundDeviceName = try c.decodeIfPresent(String.self, forKey: .boundDeviceName)
-        deviceAlias = try c.decodeIfPresent(String.self, forKey: .deviceAlias) ?? ""
-        deviceKind = try c.decodeIfPresent(DeviceKind.self, forKey: .deviceKind) ?? .auto
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback
+        }
+        /// 决定「会不会真的锁屏」的字段：只有键确实不存在时才用默认值（老版本没有这个字段）；
+        /// 键存在但读不懂（类型不对、不认识的枚举值、null）时退到不锁屏的一侧，
+        /// 不能因为读不懂就替用户打开自动锁屏。
+        func guarded<T: Decodable>(_ key: CodingKeys, missing: T, unreadable: T) -> T {
+            guard c.contains(key) else { return missing }
+            return (try? c.decode(T.self, forKey: key)) ?? unreadable
+        }
+        language = value(.language, d.language)
+        boundDeviceID = value(.boundDeviceID, d.boundDeviceID)
+        boundDeviceName = value(.boundDeviceName, d.boundDeviceName)
+        deviceAlias = value(.deviceAlias, d.deviceAlias)
+        deviceKind = value(.deviceKind, d.deviceKind)
         // 老版本没有这个字段：已绑定过设备的用户视为完成引导
-        onboardingCompleted = try c.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? (boundDeviceID != nil)
-        presentRSSI = try c.decodeIfPresent(Int.self, forKey: .presentRSSI) ?? d.presentRSSI
-        leaveRSSI = try c.decodeIfPresent(Int.self, forKey: .leaveRSSI) ?? d.leaveRSSI
-        leaveDelaySeconds = try c.decodeIfPresent(Int.self, forKey: .leaveDelaySeconds) ?? d.leaveDelaySeconds
-        signalTimeoutSeconds = try c.decodeIfPresent(Int.self, forKey: .signalTimeoutSeconds) ?? d.signalTimeoutSeconds
-        idleThresholdSeconds = try c.decodeIfPresent(Int.self, forKey: .idleThresholdSeconds) ?? d.idleThresholdSeconds
-        warningSeconds = try c.decodeIfPresent(Int.self, forKey: .warningSeconds) ?? d.warningSeconds
-        samplingMode = try c.decodeIfPresent(SamplingMode.self, forKey: .samplingMode) ?? d.samplingMode
-        sensorPolicy = try c.decodeIfPresent(SensorPolicy.self, forKey: .sensorPolicy) ?? d.sensorPolicy
-        lockMethod = try c.decodeIfPresent(LockMethodKind.self, forKey: .lockMethod) ?? d.lockMethod
-        autoLockEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoLockEnabled) ?? d.autoLockEnabled
+        onboardingCompleted = value(.onboardingCompleted, boundDeviceID != nil)
+        presentRSSI = value(.presentRSSI, d.presentRSSI)
+        leaveRSSI = value(.leaveRSSI, d.leaveRSSI)
+        leaveDelaySeconds = value(.leaveDelaySeconds, d.leaveDelaySeconds)
+        signalTimeoutSeconds = value(.signalTimeoutSeconds, d.signalTimeoutSeconds)
+        idleThresholdSeconds = value(.idleThresholdSeconds, d.idleThresholdSeconds)
+        warningSeconds = value(.warningSeconds, d.warningSeconds)
+        samplingMode = value(.samplingMode, d.samplingMode)
+        sensorPolicy = value(.sensorPolicy, d.sensorPolicy)
+        lockMethod = guarded(.lockMethod, missing: d.lockMethod, unreadable: .reminderOnly)
+        autoLockEnabled = guarded(.autoLockEnabled, missing: d.autoLockEnabled, unreadable: false)
     }
 
     /// 把越界值夹回合法范围，并保证在场阈值 ≥ 离开阈值（保留滞回区间）。
@@ -211,7 +224,8 @@ struct AppSettings: Codable, Equatable {
 
     static func load(from defaults: UserDefaults = .standard) -> AppSettings {
         guard let data = defaults.data(forKey: defaultsKey),
-              let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) else {
+            let decoded = try? JSONDecoder().decode(AppSettings.self, from: data)
+        else {
             return AppSettings()
         }
         return decoded.normalized()
