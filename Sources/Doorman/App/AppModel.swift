@@ -128,7 +128,6 @@ final class AppModel: ObservableObject {
     private var timer: Timer?
     private var departureAt: Instant?
     private var lastObservedLockAt: Date?
-    /// 正在显示设备列表的窗口数
     private var discoveryClients = 0
     private var discoveryActive: Bool { discoveryClients > 0 }
     /// 当前登录会话是否在前台；快速切换到其他用户时为 false
@@ -303,7 +302,6 @@ final class AppModel: ObservableObject {
         refreshPermissions()
         publish()
 
-        // 首次运行：打开引导
         if !settings.onboardingCompleted {
             Task { @MainActor [weak self] in
                 guard let self else { return }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// 界面语言设置。
 enum AppLanguage: String, Codable, CaseIterable, Identifiable {
     case system
     case zhHans

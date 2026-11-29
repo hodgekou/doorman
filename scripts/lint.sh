@@ -15,7 +15,6 @@ failed=0
 step() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 fail() { printf '\033[31m失败：\033[0m%s\n' "$*" >&2; failed=1; }
 
-# 可选工具：本机缺失时跳过，CI 下缺失算失败
 have() {
   if command -v "$1" >/dev/null 2>&1; then
     return 0

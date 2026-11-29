@@ -1,8 +1,6 @@
 import Foundation
 import DoormanCore
 
-// 状态与原因的中文显示文案。
-
 extension LockReason {
     var title: String {
         switch self {

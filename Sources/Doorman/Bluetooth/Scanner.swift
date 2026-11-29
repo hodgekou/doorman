@@ -82,7 +82,6 @@ final class Scanner: NSObject {
         }
     }
 
-    /// 暂停：停止扫描并断开连接。
     func stop() {
         running = false
         stopRSSITimer()

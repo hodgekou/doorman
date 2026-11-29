@@ -73,7 +73,6 @@ final class ShortcutLock: LockMethod {
         return true
     }
 
-    /// 弹出系统的辅助功能授权提示。
     static func requestPermission() {
         let key = "AXTrustedCheckOptionPrompt" as CFString
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)

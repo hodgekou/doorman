@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 import DoormanCore
 
-/// 首次引导窗口。
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
