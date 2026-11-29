@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 - Fixed: a single unreadable setting (for example after going back to an older version) no longer resets every setting and forgets the device you chose. If the lock method or the auto-lock switch can't be read (including an empty value), Doorman falls back to not locking until you choose again.
 - Fixed: closing the first-run guide while Settings is open (or the other way round) no longer empties the device list in the window that is still open. The list also comes back after switching back from another user.
 - Fixed: **Lock Now** records a failed lock call in the diagnostics log instead of reporting it as a normal manual lock.

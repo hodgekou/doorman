@@ -19,7 +19,7 @@ body:
     attributes:
       label: Doorman version
       description: Shown in the update dialog (menu bar icon › Check for Updates…), or in Finder › Get Info.
-      placeholder: 0.1.2
+      placeholder: 0.2.0
     validations:
       required: true
   - type: input
