@@ -9,7 +9,9 @@
 ```sh
 swift build                 # 编译
 scripts/test.sh             # 核心逻辑单测（swift-testing）
-scripts/check-l10n.sh       # 检查英文、日文翻译是否齐全、占位符是否一致
+scripts/lint.sh             # 静态检查：Swift 格式、shellcheck、actionlint、plist、翻译表（CI 跑的就是它）
+scripts/format.sh           # 按 .swift-format 就地格式化 Swift 源码
+scripts/check-l10n.sh       # 检查英文、日文翻译是否齐全、占位符是否一致（lint.sh 已包含）
 scripts/build-app.sh        # 打包 dist/Doorman.app（ad-hoc 签名）
 scripts/make-dmg.sh         # 把 dist/Doorman.app 打成 Doorman.dmg + SHA-256
 scripts/smoke-test.sh       # 启动打包好的 App，确认 10 秒内不崩溃（CI、发布前都会跑）
@@ -18,6 +20,22 @@ scripts/make-icon.sh        # 重新生成 App 图标
 ```
 
 蓝牙、通知、登录项都需要以 `.app` 形式运行；直接 `swift run` 只适合看日志。
+
+### 提交前检查
+
+格式化用工具链自带的 `swift format`（配置在 `.swift-format`），不需要另外安装。`scripts/lint.sh` 里的 shellcheck、actionlint 本机没装时会跳过，CI 上缺了会失败。想在每次提交前自动跑一遍：
+
+```sh
+brew install pre-commit shellcheck actionlint
+pre-commit install
+```
+
+## CI
+
+- `.github/workflows/ci.yml`：`lint`（`scripts/lint.sh`）和 `build-and-test`（单测、Universal 构建、启动冒烟测试、打 DMG）两个任务，推送到 `main` 和每个 PR 都会跑。
+- `.github/workflows/release.yml`：推送 `v*.*.*` 标签时发布，见下一节。
+- 工作流里的 Action 按提交 SHA 固定，`.github/dependabot.yml` 每周检查 Action 和 Sparkle 的更新。
+- 依赖只用 `Package.resolved` 锁定的版本（`swift package resolve --force-resolved-versions`）。
 
 ## 发布
 
@@ -31,7 +49,13 @@ scripts/make-icon.sh        # 重新生成 App 图标
    git push origin v0.2.0
    ```
 
-3. 工作流会跑测试和翻译检查，构建 Universal（arm64 + x86_64）App，写入版本号，打 DMG 和 SHA-256，然后发布 Release。
+3. 工作流会跑测试和翻译检查，构建 Universal（arm64 + x86_64）App，写入版本号，打 DMG 和 SHA-256，生成构建来源证明，然后发布 Release。
+
+发布后可以验证 DMG 确实出自本仓库的这次构建：
+
+```sh
+gh attestation verify Doorman.dmg --repo hodgekou/doorman
+```
 
 发布的文件名固定为 `Doorman.dmg` / `Doorman.dmg.sha256`，`releases/latest/download/Doorman.dmg` 始终指向最新版，`install.sh` 依赖这一点，不要改名。
 

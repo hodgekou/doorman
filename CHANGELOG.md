@@ -1,5 +1,18 @@
 # Changelog
 
+Notable changes to Doorman. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+- Fixed: a single unreadable setting (for example after going back to an older version) no longer resets every setting and forgets the device you chose. If the lock method or the auto-lock switch can't be read (including an empty value), Doorman falls back to not locking until you choose again.
+- Fixed: closing the first-run guide while Settings is open (or the other way round) no longer empties the device list in the window that is still open. The list also comes back after switching back from another user.
+- Fixed: **Lock Now** records a failed lock call in the diagnostics log instead of reporting it as a normal manual lock.
+- Fixed: Doorman no longer treats "no signal" as "you left" while another user is switched in, or in the first second after the Mac wakes.
+- Fixed: reopening a minimized Settings window no longer leaves the Dock icon showing after the window is closed.
+- The installer now refuses to run as root (`sudo bash`); it asks for an administrator password by itself when it needs one.
+- Each release now carries a build provenance attestation, so you can check that `Doorman.dmg` was built from this repository: `gh attestation verify Doorman.dmg --repo hodgekou/doorman`.
+
 ## [0.1.2] - 2026-11-28
 
 - Doorman now checks daily for signed updates. Choose **Check for Updates…** in the menu for a manual check, or turn off daily checks in General settings.

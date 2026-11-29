@@ -1,0 +1,53 @@
+name: Bug report
+description: Doorman locked when it shouldn't, didn't lock when it should, crashed, or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. English, 简体中文 and 日本語 are all fine.
+        For security problems, please use the private report link instead of this form.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Doorman did instead.
+    validations:
+      required: true
+  - type: input
+    id: doorman-version
+    attributes:
+      label: Doorman version
+      description: Shown in the update dialog (menu bar icon › Check for Updates…), or in Finder › Get Info.
+      placeholder: 0.1.2
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version and Mac model
+      placeholder: macOS 15.5, MacBook Air M3
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: The device you carry
+      placeholder: Apple Watch Series 9 / iPhone 15
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How did you install Doorman?
+      options:
+        - One-command installer (install.sh)
+        - Disk image (Doorman.dmg)
+        - Built from source
+        - In-app update
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        The rows around the time of the problem from *Settings › Diagnostics › log*, if you can.
+        The log never contains what you typed or the names of other devices nearby.
+      render: text
