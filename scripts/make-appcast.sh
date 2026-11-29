@@ -46,4 +46,5 @@ cat > dist/appcast.xml <<XML
   </channel>
 </rss>
 XML
-echo "已生成：dist/appcast.xml（$version，build $build）"
+# 变量名后面紧跟中文标点时必须加花括号：C locale 下 bash 会把后面的字节当成变量名的一部分
+echo "已生成：dist/appcast.xml（${version}，build ${build}）"

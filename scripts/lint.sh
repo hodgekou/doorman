@@ -44,6 +44,13 @@ if have shellcheck; then
   shellcheck install.sh scripts/*.sh || fail "shellcheck"
 fi
 
+# "$var，" 这种写法在 C locale 的 bash（CI 就是）下会把中文标点的字节并进变量名，报 unbound variable。
+# 这类问题 shellcheck 查不出来，这里单独扫一遍：变量名后面紧跟非 ASCII 字符时必须写成 "${var}"。
+step "Shell 变量后紧跟非 ASCII 字符"
+if LC_ALL=C grep -n -E '\$[A-Za-z_][A-Za-z_0-9]*[^ -~[:space:]]' install.sh scripts/*.sh | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*#'; then
+  fail "上面这些变量要加花括号：\${var}"
+fi
+
 step "GitHub Actions 工作流（actionlint）"
 if have actionlint; then
   actionlint || fail "actionlint"
