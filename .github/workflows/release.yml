@@ -7,19 +7,36 @@ on:
   push:
     tags: ['v*.*.*']
 
+# 默认只读；发布任务自己声明需要的写权限
 permissions:
-  contents: write
+  contents: read
+
+# 同一个标签不并发发布，也不中途取消
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write       # 创建 GitHub Release
+      id-token: write       # 构建来源证明（Sigstore 签名）
+      attestations: write   # 写入构建来源证明
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Toolchain
         run: |
           xcodebuild -version
           swift --version
+
+      # 只用 Package.resolved 里锁定的版本；锁文件和 Package.swift 对不上时直接失败
+      - name: Resolve dependencies
+        run: swift package resolve --force-resolved-versions
 
       - name: Test
         run: scripts/test.sh
@@ -51,6 +68,13 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: scripts/make-appcast.sh
+
+      # 证明 Doorman.dmg 是这个仓库的这次工作流构建出来的。
+      # 用户可用 gh attestation verify Doorman.dmg --repo hodgekou/doorman 验证。
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/Doorman.dmg
 
       - name: Release notes from CHANGELOG
         env:

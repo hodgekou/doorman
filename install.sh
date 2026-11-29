@@ -48,6 +48,9 @@ EOF
 }
 
 cleanup() {
+  # Best effort: one failing step must not skip the ones after it
+  # (restoring the previous app, releasing the lock, detaching the image).
+  set +e
   if [ -n "$STAGE" ]; then
     # Keep the previous bundle recoverable if the replacement was interrupted.
     if run_privileged test -d "$STAGE/previous.app"; then
@@ -57,6 +60,8 @@ cleanup() {
     fi
     if ! run_privileged test -d "$STAGE/previous.app"; then
       run_privileged rm -rf "$STAGE"
+    else
+      warn "The previous copy of Doorman is still in $STAGE/previous.app."
     fi
   fi
   if [ "$LOCK_HELD" -eq 1 ]; then
@@ -91,6 +96,9 @@ parse_args() {
 
 check_system() {
   [ "$(uname -s)" = "Darwin" ] || die "Doorman only runs on macOS."
+  # As root, Doorman would be opened as root and --purge would clear root's settings instead of
+  # yours. The installer asks for an administrator password by itself when it needs one.
+  [ "$(id -u)" -ne 0 ] || die "Run this installer as your normal user, without sudo."
   local major
   major="$(sw_vers -productVersion | cut -d. -f1)"
   [ "$major" -ge "$MIN_MACOS_MAJOR" ] 2>/dev/null || die "Doorman needs macOS $MIN_MACOS_MAJOR or later (this Mac: $(sw_vers -productVersion))."

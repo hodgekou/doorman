@@ -8,22 +8,60 @@ on:
 permissions:
   contents: read
 
+# PR 有新提交时取消还在跑的旧任务；main 上的每次提交都跑完
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  lint:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install lint tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install shellcheck actionlint
+
+      - name: Toolchain
+        run: |
+          swift --version
+          swift format --version
+          shellcheck --version
+          actionlint --version
+
+      # shellcheck、actionlint、plist、翻译表的问题会让任务失败。
+      # Swift 格式暂时只提示：runner 的 swift format 比本机开发用的旧，排版结果可能有细微差别。
+      # runner 的 Swift 版本追上后删掉 SWIFT_FORMAT_MODE 即可改为强制。
+      - name: Lint
+        env:
+          SWIFT_FORMAT_MODE: warn
+        run: scripts/lint.sh
+
   build-and-test:
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Toolchain
         run: |
           xcodebuild -version
           swift --version
 
+      # 只用 Package.resolved 里锁定的版本；锁文件和 Package.swift 对不上时直接失败
+      - name: Resolve dependencies
+        run: swift package resolve --force-resolved-versions
+
       - name: Test
         run: scripts/test.sh
-
-      - name: Check translations
-        run: scripts/check-l10n.sh
 
       - name: Build universal app
         env:
