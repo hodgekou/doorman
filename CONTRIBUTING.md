@@ -58,4 +58,4 @@ pre-commit install
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
+By contributing, you agree that your contributions are licensed under the [GNU General Public License v3.0](LICENSE).

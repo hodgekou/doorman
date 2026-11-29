@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/hodgekou/doorman/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hodgekou/doorman"></a>
   <a href="https://github.com/hodgekou/doorman/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hodgekou/doorman/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/hodgekou/doorman"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/github/license/hodgekou/doorman"></a>
 </p>
 
 ---
@@ -111,4 +111,4 @@ Want to contribute? See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security
 
 Inspired by [BLEUnlock](https://github.com/ts1/BLEUnlock).
 
-[MIT license](LICENSE) · © 2026 hodgekou
+[GPL-3.0 license](LICENSE) · © 2026 hodgekou
