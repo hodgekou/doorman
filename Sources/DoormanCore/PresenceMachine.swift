@@ -1,4 +1,3 @@
-/// 为什么想锁屏。
 public enum LockReason: String, Sendable, Codable, Equatable {
     case away
     case lost
@@ -6,14 +5,12 @@ public enum LockReason: String, Sendable, Codable, Equatable {
     case manual
 }
 
-/// 监控不可用的原因。
 public enum MonitorIssue: String, Sendable, Codable, Equatable {
     case bluetoothOff
     case bluetoothUnauthorized
     case notFoundAfterWake
 }
 
-/// 撤销一轮自动锁屏尝试的原因。
 public enum InterruptReason: String, Sendable, Codable, Equatable {
     case deviceReturned
     case paused

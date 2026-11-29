@@ -9,7 +9,6 @@ public struct DoormanConfig: Sendable, Equatable {
     public var presentRSSI: Int
     /// 滤波后 RSSI < 此值开始离开倒计时（dBm）。
     public var leaveRSSI: Int
-    /// 离开倒计时。
     public var leaveDelay: Duration
     /// 这么久没有有效样本判定「失联」。
     public var signalTimeout: Duration
@@ -19,13 +18,11 @@ public struct DoormanConfig: Sendable, Equatable {
     public var resampleTimeout: Duration
     /// 活动守卫：键鼠空闲多久才允许进入锁前预警。
     public var idleThreshold: Duration
-    /// 锁前预警时长。
     public var warningLength: Duration
     /// 用户取消预警后，设备需连续在场这么久才启用下一轮。
     public var stableNearDuration: Duration
     /// 调用系统锁屏后，等待会话确认的时限。
     public var confirmTimeout: Duration
-    /// 中值滤波窗口大小。
     public var filterSize: Int
 
     public init(

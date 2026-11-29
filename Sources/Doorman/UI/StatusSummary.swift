@@ -25,7 +25,6 @@ struct StatusSummary {
     var tone: Tone
     /// 大图标（概览页）
     var heroSymbol: String
-    /// 菜单栏图标
     var menuSymbol: String
     var issue: Issue?
     /// 设备卡片里紧跟设备名的一句状态（不重复设备名）；为 nil 时用 detail

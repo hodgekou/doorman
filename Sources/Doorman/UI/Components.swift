@@ -317,7 +317,6 @@ enum AppFont {
     static let callout = Font.system(size: 14)
     static let caption = Font.system(size: 13)
     static let caption2 = Font.system(size: 12)
-    /// 侧边栏
     static let sidebar = Font.system(size: 15)
 }
 
@@ -355,7 +354,6 @@ struct HelpTip: View {
     }
 }
 
-/// 术语标签：灰色文字 + 小问号
 struct Term: View {
     let title: String
     let help: String

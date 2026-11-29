@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # 工作流里按提交 SHA 固定的 Action
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -8,7 +7,6 @@ updates:
     commit-message:
       prefix: ci
 
-  # Package.swift / Package.resolved（Sparkle）
   - package-ecosystem: swift
     directory: /
     schedule:

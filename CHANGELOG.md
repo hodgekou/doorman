@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- New app icon: a brighter blue-to-indigo gradient with a simpler door and signal mark.
+
 ## [0.2.0] - 2026-11-29
 
 - Fixed: a single unreadable setting (for example after going back to an older version) no longer resets every setting and forgets the device you chose. If the lock method or the auto-lock switch can't be read (including an empty value), Doorman falls back to not locking until you choose again.
