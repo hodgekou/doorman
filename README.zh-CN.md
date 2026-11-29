@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/hodgekou/doorman/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hodgekou/doorman"></a>
   <a href="https://github.com/hodgekou/doorman/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hodgekou/doorman/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/hodgekou/doorman"></a>
 </p>
 
 ---
@@ -105,6 +106,8 @@ curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | 
 ## 反馈
 
 遇到问题或有建议，欢迎提 [Issue](https://github.com/hodgekou/doorman/issues)。
+
+想参与开发，请看 [CONTRIBUTING.md](CONTRIBUTING.md)。发现安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 灵感来自 [BLEUnlock](https://github.com/ts1/BLEUnlock)。
 

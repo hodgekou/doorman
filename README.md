@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://github.com/hodgekou/doorman/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hodgekou/doorman"></a>
   <a href="https://github.com/hodgekou/doorman/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hodgekou/doorman/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/hodgekou/doorman"></a>
 </p>
 
 ---
@@ -105,6 +106,8 @@ Add `--purge` to also remove settings and lock history. Or quit Doorman from the
 ## Feedback
 
 Found a problem or have an idea? Please open an [issue](https://github.com/hodgekou/doorman/issues).
+
+Want to contribute? See [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 Inspired by [BLEUnlock](https://github.com/ts1/BLEUnlock).
 
