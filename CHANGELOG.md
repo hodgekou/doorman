@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
 - New app icon: a brighter blue-to-indigo gradient with a simpler door and signal mark.
 
 ## [0.2.0] - 2026-11-29
