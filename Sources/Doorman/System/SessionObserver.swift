@@ -33,27 +33,33 @@ final class SessionObserver {
 
     private func observe() {
         let dnc = DistributedNotificationCenter.default()
-        tokens.append(dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.notified(locked: true) }
-        })
-        tokens.append(dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.notified(locked: false) }
-        })
+        tokens.append(
+            dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.notified(locked: true) }
+            })
+        tokens.append(
+            dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.notified(locked: false) }
+            })
 
         let wnc = NSWorkspace.shared.notificationCenter
-        tokens.append(wnc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onWillSleep?() }
-        })
-        tokens.append(wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onDidWake?() }
-        })
+        tokens.append(
+            wnc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.onWillSleep?() }
+            })
+        tokens.append(
+            wnc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.onDidWake?() }
+            })
         // 会话切出（如快速切换用户）不能单独证明屏幕已锁，只用于撤销轮次
-        tokens.append(wnc.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onSessionResignActive?() }
-        })
-        tokens.append(wnc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onSessionBecomeActive?() }
-        })
+        tokens.append(
+            wnc.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.onSessionResignActive?() }
+            })
+        tokens.append(
+            wnc.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.onSessionBecomeActive?() }
+            })
     }
 
     private func notified(locked: Bool) {

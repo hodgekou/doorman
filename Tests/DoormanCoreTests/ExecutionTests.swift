@@ -9,36 +9,41 @@ struct ExecutionCheckTests {
 
     @Test("预警后无输入：放行")
     func proceed() {
-        let d = ExecutionCheck.evaluate(round: round, currentRoundID: round.id, session: .unlocked,
-                                        lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
+        let d = ExecutionCheck.evaluate(
+            round: round, currentRoundID: round.id, session: .unlocked,
+            lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
         #expect(d == .proceed)
     }
 
     @Test("放行后、执行前有输入：放弃")
     func inputAfterWarningAborts() {
-        let d = ExecutionCheck.evaluate(round: round, currentRoundID: round.id, session: .unlocked,
-                                        lastInputAt: t0 + .seconds(5), warningStartedAt: t0)
+        let d = ExecutionCheck.evaluate(
+            round: round, currentRoundID: round.id, session: .unlocked,
+            lastInputAt: t0 + .seconds(5), warningStartedAt: t0)
         #expect(d == .abort(.inputAfterWarning))
     }
 
     @Test("轮次已作废：放弃")
     func invalidatedRound() {
-        let d = ExecutionCheck.evaluate(round: round, currentRoundID: UUID(), session: .unlocked,
-                                        lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
+        let d = ExecutionCheck.evaluate(
+            round: round, currentRoundID: UUID(), session: .unlocked,
+            lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
         #expect(d == .abort(.roundInvalidated))
     }
 
     @Test("读不到空闲时长：放弃")
     func idleUnreadable() {
-        let d = ExecutionCheck.evaluate(round: round, currentRoundID: round.id, session: .unlocked,
-                                        lastInputAt: nil, warningStartedAt: t0)
+        let d = ExecutionCheck.evaluate(
+            round: round, currentRoundID: round.id, session: .unlocked,
+            lastInputAt: nil, warningStartedAt: t0)
         #expect(d == .abort(.idleUnreadable))
     }
 
     @Test("会话已锁：跳过")
     func alreadyLocked() {
-        let d = ExecutionCheck.evaluate(round: round, currentRoundID: round.id, session: .locked,
-                                        lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
+        let d = ExecutionCheck.evaluate(
+            round: round, currentRoundID: round.id, session: .locked,
+            lastInputAt: t0 - .seconds(1), warningStartedAt: t0)
         #expect(d == .skipAlreadyLocked)
     }
 }

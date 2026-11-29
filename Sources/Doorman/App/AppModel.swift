@@ -128,7 +128,11 @@ final class AppModel: ObservableObject {
     private var timer: Timer?
     private var departureAt: Instant?
     private var lastObservedLockAt: Date?
-    private var discoveryActive = false
+    /// 正在显示设备列表的窗口数
+    private var discoveryClients = 0
+    private var discoveryActive: Bool { discoveryClients > 0 }
+    /// 当前登录会话是否在前台；快速切换到其他用户时为 false
+    private var sessionActive = true
     /// 截图模式下为 false：示例数据不写入用户设置
     private var persistenceEnabled = true
 
@@ -156,9 +160,13 @@ final class AppModel: ObservableObject {
             notifier.post(id: "manual", title: L("Doorman：无法自动锁屏"), body: L("当前锁屏方式不可用，请按 ⌃⌘Q 锁定。"))
             return
         }
-        _ = lockMethod.lock()
-        tracker.begin(LockRound(reason: .manual), at: .now, departureAt: nil)
+        let round = LockRound(reason: .manual)
+        let called = lockMethod.lock()
+        tracker.begin(round, at: .now, departureAt: nil)
         record(.manualLock, reason: .manual, note: lockMethod.kind.title)
+        if !called {
+            record(.lockCallFailed, reason: round.reason, note: L("锁屏调用返回失败，等待会话确认"))
+        }
         publish()
     }
 
@@ -182,14 +190,19 @@ final class AppModel: ObservableObject {
         settings = s
     }
 
+    /// 设置窗口和首次引导都会打开设备列表，可能同时开着；按窗口计数，最后一个关掉时才停止发现。
     func startDiscovery() {
-        discoveryActive = true
-        scanner.start()
+        discoveryClients += 1
+        guard discoveryClients == 1 else { return }
+        // 暂停期间不扫描、不连接；恢复时 restartMonitoring 会把扫描带起来
+        if !paused { scanner.start() }
         scanner.setDiscovery(true)
     }
 
     func stopDiscovery() {
-        discoveryActive = false
+        guard discoveryClients > 0 else { return }
+        discoveryClients -= 1
+        guard discoveryClients == 0 else { return }
         scanner.setDiscovery(false)
         if settings.boundDeviceID == nil || paused { scanner.stop() }
     }
@@ -236,7 +249,8 @@ final class AppModel: ObservableObject {
     /// 在布局过程中触发还会让 AppKit 抛出约束更新异常。
     func refreshPermissions() {
         updateIfChanged(\.bluetoothPermission, Scanner.permission)
-        let accessibility: PermissionStatus = settings.lockMethod == .shortcut
+        let accessibility: PermissionStatus =
+            settings.lockMethod == .shortcut
             ? (AXIsProcessTrusted() ? .granted : .notDetermined)
             : .notNeeded
         updateIfChanged(\.accessibilityPermission, accessibility)
@@ -257,9 +271,9 @@ final class AppModel: ObservableObject {
         scanner.onDiscoveredChange = { [weak self] list in self?.discovered = list }
         sessionObserver.onStateChange = { [weak self] state in self?.sessionChanged(state) }
         sessionObserver.onWillSleep = { [weak self] in self?.systemWillSleep() }
-        sessionObserver.onDidWake = { [weak self] in self?.restartMonitoring() }
+        sessionObserver.onDidWake = { [weak self] in self?.systemDidWake() }
         sessionObserver.onSessionResignActive = { [weak self] in self?.sessionResignActive() }
-        sessionObserver.onSessionBecomeActive = { [weak self] in self?.restartMonitoring() }
+        sessionObserver.onSessionBecomeActive = { [weak self] in self?.sessionBecomeActive() }
     }
 
     private func start() {
@@ -309,7 +323,8 @@ final class AppModel: ObservableObject {
             resume()
         }
 
-        if !paused, settings.boundDeviceID != nil {
+        // 会话被切走（快速切换用户）期间扫描已停，不能把「没有样本」当成失联去申请锁屏
+        if !paused, sessionActive, settings.boundDeviceID != nil {
             handle(presenceMachine.onTick(at: now))
             if gate.isEndedByUser, presenceMachine.isStablyNear(at: now) {
                 gate.onStableNear()
@@ -346,13 +361,14 @@ final class AppModel: ObservableObject {
             signalSegment += 1
         }
         signalCounter += 1
-        signalHistory.append(SignalPoint(
-            id: signalCounter,
-            date: Date(),
-            raw: raw,
-            estimate: estimate,
-            segment: signalSegment
-        ))
+        signalHistory.append(
+            SignalPoint(
+                id: signalCounter,
+                date: Date(),
+                raw: raw,
+                estimate: estimate,
+                segment: signalSegment
+            ))
         if signalHistory.count > signalHistoryLength {
             signalHistory.removeFirst(signalHistory.count - signalHistoryLength)
         }
@@ -403,8 +419,9 @@ final class AppModel: ObservableObject {
             case .hideWarning:
                 overlay.hide()
             case .blockedByActivity(let round, let idle):
-                record(.blockedByActivity, reason: round.reason,
-                       note: L("设备判定%1$@，但 %2$d 秒前有键鼠操作，未锁屏", round.reason.title, Int(idle.secondsValue)))
+                record(
+                    .blockedByActivity, reason: round.reason,
+                    note: L("设备判定%1$@，但 %2$d 秒前有键鼠操作，未锁屏", round.reason.title, Int(idle.secondsValue)))
             case .cancelledByUser(let round):
                 record(.warningCancelled, reason: round.reason, note: L("预警期间有键鼠输入，本轮结束"))
                 notifySignalUnstable()
@@ -443,8 +460,9 @@ final class AppModel: ObservableObject {
                 tracker.record(.reminded(round))
                 record(.reminded, reason: round.reason)
                 lastLockSummary = L("仅提醒")
-                notifier.post(id: "remind", title: L("Doorman：你好像离开了"),
-                              body: L("这台 Mac 当前不支持自动锁屏，请按 ⌃⌘Q 锁定。"))
+                notifier.post(
+                    id: "remind", title: L("Doorman：你好像离开了"),
+                    body: L("这台 Mac 当前不支持自动锁屏，请按 ⌃⌘Q 锁定。"))
             }
 
         case .skipAlreadyLocked:
@@ -482,8 +500,9 @@ final class AppModel: ObservableObject {
         case .unconfirmed(let round):
             lastLockSummary = L("未确认")
             record(.unconfirmed, reason: round.reason, note: L("确认时限内两路会话信号不一致或缺失"))
-            notifier.post(id: "unconfirmed", title: L("Doorman：锁屏未确认"),
-                          body: L("没能确认这台 Mac 已锁定。如果你还在附近，请按 ⌃⌘Q。"))
+            notifier.post(
+                id: "unconfirmed", title: L("Doorman：锁屏未确认"),
+                body: L("没能确认这台 Mac 已锁定。如果你还在附近，请按 ⌃⌘Q。"))
         case .lateConfirmation(let round, let after):
             record(.lateConfirmation, reason: round.reason, latency: after.secondsValue, note: L("确认迟到，请求结果仍为未确认"))
         }
@@ -520,8 +539,22 @@ final class AppModel: ObservableObject {
             record(.revoked, reason: round.reason, note: L("切换会话，作废待确认请求"))
         }
         overlay.hide()
+        sessionActive = false
         scanner.stop()
         publish()
+    }
+
+    private func sessionBecomeActive() {
+        sessionActive = true
+        handle(gate.revoke(.sessionSwitched))
+        restartMonitoring()
+    }
+
+    /// 唤醒后的第一次计时可能先于唤醒通知触发，并凭睡前的采样时间判定失联、开出一轮锁屏；
+    /// 这里把它撤掉，等重新采样后再判断。
+    private func systemDidWake() {
+        handle(gate.revoke(.systemSleep))
+        restartMonitoring()
     }
 
     /// 唤醒、切回会话、恢复监控、重新绑定：作废旧 epoch，进入「重新采样中」。
@@ -529,7 +562,8 @@ final class AppModel: ObservableObject {
         presenceMachine.restart(at: .now)
         scanner.epoch = presenceMachine.epoch
         departureAt = nil
-        if !paused, settings.boundDeviceID != nil {
+        // 设备列表开着时，没绑定设备也要恢复扫描，否则切换用户回来后列表是空的；暂停期间不恢复
+        if !paused, discoveryActive || settings.boundDeviceID != nil {
             scanner.start()
         }
         publish()
@@ -653,8 +687,9 @@ final class AppModel: ObservableObject {
 
         let names = [(L("我的 Apple Watch"), -54), (L("我的 iPhone"), -61), ("MX Keys", -66), (L("会议室 Apple TV"), -78), ("Galaxy Buds", -82)]
         discovered = names.enumerated().map { i, item in
-            DiscoveredDevice(id: i == 0 ? (s.boundDeviceID ?? UUID()) : UUID(), name: item.0, hasName: true,
-                             rssi: item.1, firstSeen: now.addingTimeInterval(Double(i)), lastSeen: now)
+            DiscoveredDevice(
+                id: i == 0 ? (s.boundDeviceID ?? UUID()) : UUID(), name: item.0, hasName: true,
+                rssi: item.1, firstSeen: now.addingTimeInterval(Double(i)), lastSeen: now)
         }
 
         var sample = LockLog()
@@ -668,8 +703,9 @@ final class AppModel: ObservableObject {
     // MARK: - 通知与记录
 
     private func notifySignalUnstable() {
-        notifier.post(id: "signal-unstable", title: L("Doorman：主设备信号不稳定"),
-                      body: L("已取消这次锁屏。设备回到你身边并稳定 10 秒后，自动锁屏会重新启用。"))
+        notifier.post(
+            id: "signal-unstable", title: L("Doorman：主设备信号不稳定"),
+            body: L("已取消这次锁屏。设备回到你身边并稳定 10 秒后，自动锁屏会重新启用。"))
     }
 
     private func notifyNotReady(_ issue: MonitorIssue) {
@@ -678,11 +714,13 @@ final class AppModel: ObservableObject {
         case .bluetoothOff:
             notifier.post(id: "not-ready", title: L("Doorman：蓝牙已关闭"), body: L("离开时不会自动锁屏。打开蓝牙后自动恢复。"))
         case .bluetoothUnauthorized:
-            notifier.post(id: "not-ready", title: L("Doorman 没有蓝牙权限"),
-                          body: L("请在「系统设置 › 隐私与安全性 › 蓝牙」中允许 Doorman。"))
+            notifier.post(
+                id: "not-ready", title: L("Doorman 没有蓝牙权限"),
+                body: L("请在「系统设置 › 隐私与安全性 › 蓝牙」中允许 Doorman。"))
         case .notFoundAfterWake:
-            notifier.post(id: "not-ready", title: L("Doorman：监控未就绪"),
-                          body: L("没有找到 %@，离开时不会自动锁屏。设备回到附近后自动恢复；一直找不到请重新绑定。", name))
+            notifier.post(
+                id: "not-ready", title: L("Doorman：监控未就绪"),
+                body: L("没有找到 %@，离开时不会自动锁屏。设备回到附近后自动恢复；一直找不到请重新绑定。", name))
         }
         record(.monitorNotReady, note: issue.title)
     }

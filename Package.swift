@@ -5,10 +5,10 @@ let package = Package(
     name: "Doorman",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "Doorman", targets: ["Doorman"]),
+        .executable(name: "Doorman", targets: ["Doorman"])
     ],
     dependencies: [
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
     ],
     targets: [
         // 纯逻辑：滤波、在场状态机、活动守卫闸门、执行前复核、锁屏尝试追踪、诊断记录。

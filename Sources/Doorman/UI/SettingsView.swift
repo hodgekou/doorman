@@ -9,6 +9,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
     private weak var model: AppModel?
+    /// 这个窗口是否占着一份「设备发现 + Dock 图标」。窗口最小化后再次打开不会重复占用。
+    private var isOpen = false
 
     func show(model: AppModel) {
         self.model = model
@@ -24,7 +26,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             window.center()
             self.window = window
         }
-        if window?.isVisible != true {
+        if !isOpen {
+            isOpen = true
             model.startDiscovery()
             DockPresence.windowOpened()
         }
@@ -35,6 +38,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     nonisolated func windowWillClose(_ notification: Notification) {
         MainActor.assumeIsolated {
+            guard isOpen else { return }
+            isOpen = false
             model?.stopDiscovery()
             DockPresence.windowClosed()
         }
@@ -239,8 +244,9 @@ private struct DevicesPane: View {
                         Button(L("停止使用")) { model.unbind() }
                     }
                     .padding(.vertical, 4)
-                    TextField(L("显示名称"), text: $model.settings.deviceAlias,
-                              prompt: Text(model.settings.boundDeviceName ?? L("随身设备")))
+                    TextField(
+                        L("显示名称"), text: $model.settings.deviceAlias,
+                        prompt: Text(model.settings.boundDeviceName ?? L("随身设备")))
                     Picker(L("设备类型"), selection: $model.settings.deviceKind) {
                         ForEach(DeviceKind.allCases) { kind in
                             Text(kind.title).tag(kind)
@@ -417,10 +423,14 @@ private struct PermissionsPane: View {
             }
 
             Section {
-                Toggle(L("每天检查更新"), isOn: Binding(
-                    get: { model.updater.automaticChecks },
-                    set: { model.updater.automaticChecks = $0; model.objectWillChange.send() }
-                ))
+                Toggle(
+                    L("每天检查更新"),
+                    isOn: Binding(
+                        get: { model.updater.automaticChecks },
+                        set: {
+                            model.updater.automaticChecks = $0; model.objectWillChange.send()
+                        }
+                    ))
                 Toggle(isOn: $model.launchAtLogin) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("登录时自动启动"))
@@ -511,7 +521,9 @@ private struct DiagnosticsPane: View {
 
     private var lockMethodCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) { Text(L("锁屏方式（M0 实验）")).font(AppFont.headline); HelpTip(Glossary.lockMethod) }
+            HStack(spacing: 6) {
+                Text(L("锁屏方式（M0 实验）")).font(AppFont.headline); HelpTip(Glossary.lockMethod)
+            }
             Picker(L("方式"), selection: $model.settings.lockMethod) {
                 ForEach(LockMethodKind.allCases) { Text($0.title).tag($0) }
             }

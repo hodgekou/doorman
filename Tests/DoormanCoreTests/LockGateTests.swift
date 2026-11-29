@@ -5,7 +5,7 @@ import Testing
 @Suite("活动守卫闸门")
 struct LockGateTests {
     let t0 = ContinuousClock.now
-    let config = DoormanConfig() // 空闲门槛 10 秒，预警 5 秒
+    let config = DoormanConfig()  // 空闲门槛 10 秒，预警 5 秒
 
     @Test("近期有键鼠输入：拦截，不进入预警")
     func blockedByRecentInput() {

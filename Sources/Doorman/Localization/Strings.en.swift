@@ -1,3 +1,5 @@
+// swift-format-ignore-file
+// 翻译表每行一条，不按行宽折行。
 // 英文翻译表。key 为中文原文，必须与代码中 L("…") 的字面量完全一致。
 // 新增或修改文案后运行 scripts/check-l10n.sh 检查遗漏。
 
@@ -98,6 +100,7 @@ extension L10nTables {
         "恢复默认顺序": "Default order",
         "在列表中点选你的设备": "Click your device in the list",
         "使用这台设备": "Use This Device",
+        "已暂停，恢复后才会寻找附近的设备": "Paused. Doorman looks for nearby devices again once you resume.",
         "正在寻找附近的设备…": "Looking for nearby devices…",
         "确认手表或手机已解锁并放在 Mac 旁边": "Make sure your watch or phone is unlocked and next to your Mac",
         "当前使用": "In use",

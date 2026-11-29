@@ -18,8 +18,9 @@ struct LogStore {
 
     func load() -> LockLog {
         guard let fileURL,
-              let data = try? Data(contentsOf: fileURL),
-              var log = try? JSONDecoder.iso.decode(LockLog.self, from: data) else {
+            let data = try? Data(contentsOf: fileURL),
+            var log = try? JSONDecoder.iso.decode(LockLog.self, from: data)
+        else {
             return LockLog()
         }
         let storedCount = log.entries.count

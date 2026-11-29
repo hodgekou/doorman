@@ -48,7 +48,8 @@ struct DevicePicker: View {
                     .toggleStyle(.checkbox)
                 Spacer()
                 Button(ui.signalOrder == nil ? L("按信号排序") : L("恢复默认顺序")) {
-                    ui.signalOrder = ui.signalOrder == nil
+                    ui.signalOrder =
+                        ui.signalOrder == nil
                         ? model.discovered.sorted { $0.rssi > $1.rssi }.map(\.id)
                         : nil
                 }
@@ -102,7 +103,11 @@ struct DevicePicker: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            if model.bluetooth == .poweredOn {
+            if model.paused {
+                Image(systemName: "pause.circle").font(AppFont.title2).foregroundStyle(.secondary)
+                Text(L("已暂停，恢复后才会寻找附近的设备")).font(AppFont.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else if model.bluetooth == .poweredOn {
                 ProgressView().controlSize(.small)
                 Text(L("正在寻找附近的设备…")).foregroundStyle(.secondary)
                 Text(L("确认手表或手机已解锁并放在 Mac 旁边")).font(AppFont.caption).foregroundStyle(.tertiary)

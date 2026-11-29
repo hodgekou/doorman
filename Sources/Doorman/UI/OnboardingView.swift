@@ -9,6 +9,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
     private weak var model: AppModel?
+    /// 这个窗口是否占着一份「设备发现 + Dock 图标」。窗口最小化后再次打开不会重复占用。
+    private var isOpen = false
 
     func show(model: AppModel) {
         self.model = model
@@ -26,7 +28,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             window.center()
             self.window = window
         }
-        if window?.isVisible != true {
+        if !isOpen {
+            isOpen = true
             model.startDiscovery()
             DockPresence.windowOpened()
         }
@@ -41,6 +44,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     nonisolated func windowWillClose(_ notification: Notification) {
         MainActor.assumeIsolated {
+            guard isOpen else { return }
+            isOpen = false
             model?.stopDiscovery()
             DockPresence.windowClosed()
         }

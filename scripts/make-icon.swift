@@ -9,10 +9,12 @@ let size = 1024
 let output = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon-1024.png"
 
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
-guard let ctx = CGContext(
-    data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-    space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-) else { fatalError("无法创建绘图上下文") }
+guard
+    let ctx = CGContext(
+        data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+        space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )
+else { fatalError("无法创建绘图上下文") }
 
 func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
     CGColor(
@@ -93,7 +95,8 @@ for arc in arcs {
 ctx.restoreGState()
 
 guard let image = ctx.makeImage(),
-      let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: output) as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+    let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: output) as CFURL, UTType.png.identifier as CFString, 1, nil)
+else {
     fatalError("无法写出图片")
 }
 CGImageDestinationAddImage(dest, image, nil)
