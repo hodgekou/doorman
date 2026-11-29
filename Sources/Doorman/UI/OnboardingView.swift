@@ -25,6 +25,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             window.setContentSize(NSSize(width: 700, height: 620))
             window.delegate = self
             window.center()
+            model.registerInterfaceWindow(window)
             self.window = window
         }
         if !isOpen {

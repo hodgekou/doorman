@@ -113,6 +113,9 @@ final class AppModel: ObservableObject {
     private var signalCounter = 0
     private var tickCount = 0
     private let signalHistoryLength = 120
+    /// 信号历史一直在这里累积；只有界面可见时才同步到 @Published 的 signalHistory。
+    private var signalBuffer: [SignalPoint] = []
+    private let interfaceWindows = NSHashTable<NSWindow>.weakObjects()
     private let signalGapThreshold: Duration = .seconds(3)
 
     private var presenceMachine: PresenceMachine
@@ -315,7 +318,6 @@ final class AppModel: ObservableObject {
     private func tick() {
         let now = ContinuousClock.now
         sessionObserver.poll()
-        idleSeconds = IdleClock.secondsSinceLastInput()
 
         if paused, let until = pausedUntil, Date() >= until {
             resume()
@@ -359,7 +361,7 @@ final class AppModel: ObservableObject {
             signalSegment += 1
         }
         signalCounter += 1
-        signalHistory.append(
+        signalBuffer.append(
             SignalPoint(
                 id: signalCounter,
                 date: Date(),
@@ -367,8 +369,8 @@ final class AppModel: ObservableObject {
                 estimate: estimate,
                 segment: signalSegment
             ))
-        if signalHistory.count > signalHistoryLength {
-            signalHistory.removeFirst(signalHistory.count - signalHistoryLength)
+        if signalBuffer.count > signalHistoryLength {
+            signalBuffer.removeFirst(signalBuffer.count - signalHistoryLength)
         }
     }
 
@@ -729,21 +731,48 @@ final class AppModel: ObservableObject {
         logStore.save(log)
     }
 
+    /// @Published 每次赋值都会让所有观察 AppModel 的视图重新求值，窗口关着也一样。
+    /// 所以状态只在变化时赋值；每秒都在变的读数（信号、空闲时长、曲线）只在界面可见时才发布。
     private func publish() {
-        presence = presenceMachine.state
-        lastRaw = presenceMachine.lastRaw
-        estimate = presenceMachine.estimate
-        gatePhase = gate.phase
-        attempt = tracker.status
-        session = sessionObserver.state
-        lockMethodCanLock = lockMethod.canLock
-        productState = ProductState.derive(
-            hasDevice: settings.boundDeviceID != nil,
-            autoLockEnabled: settings.autoLockEnabled,
-            paused: paused,
-            presence: presenceMachine.state,
-            gateEndedByUser: gate.isEndedByUser,
-            canLock: lockMethod.canLock
-        )
+        updateIfChanged(\.presence, presenceMachine.state)
+        updateIfChanged(\.gatePhase, gate.phase)
+        updateIfChanged(\.attempt, tracker.status)
+        updateIfChanged(\.session, sessionObserver.state)
+        updateIfChanged(\.lockMethodCanLock, lockMethod.canLock)
+        updateIfChanged(
+            \.productState,
+            ProductState.derive(
+                hasDevice: settings.boundDeviceID != nil,
+                autoLockEnabled: settings.autoLockEnabled,
+                paused: paused,
+                presence: presenceMachine.state,
+                gateEndedByUser: gate.isEndedByUser,
+                canLock: lockMethod.canLock
+            ))
+        publishLiveReadings()
+    }
+
+    private func publishLiveReadings() {
+        guard interfaceVisible else { return }
+        updateIfChanged(\.lastRaw, presenceMachine.lastRaw)
+        updateIfChanged(\.estimate, presenceMachine.estimate)
+        updateIfChanged(\.idleSeconds, IdleClock.secondsSinceLastInput())
+        if signalHistory.last?.id != signalBuffer.last?.id { signalHistory = signalBuffer }
+    }
+
+    private var interfaceVisible: Bool {
+        interfaceWindows.allObjects.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+    }
+
+    /// 设置窗口、首次引导和菜单栏弹出窗口各登记一次。
+    func registerInterfaceWindow(_ window: NSWindow) {
+        guard !interfaceWindows.contains(window) else { return }
+        interfaceWindows.add(window)
+        // 窗口刚显示出来时立即补上最新读数，不等下一次计时
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.publishLiveReadings() }
+        }
     }
 }

@@ -283,6 +283,30 @@ enum DockPresence {
     }
 }
 
+// MARK: - 所在窗口
+
+/// 把视图所在的 NSWindow 交给调用方。MenuBarExtra 的弹出窗口由系统创建，只能这样拿到。
+struct WindowReader: NSViewRepresentable {
+    let onWindow: @MainActor (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = ReportingView()
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class ReportingView: NSView {
+        var onWindow: (@MainActor (NSWindow) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { onWindow?(window) }
+        }
+    }
+}
+
 // MARK: - 表单脚注
 
 /// grouped Form 的 footer 默认右对齐，长句读起来别扭；统一左对齐。

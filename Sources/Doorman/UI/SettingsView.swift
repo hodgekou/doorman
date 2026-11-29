@@ -24,6 +24,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             window.contentMinSize = NSSize(width: 860, height: 640)
             window.delegate = self
             window.center()
+            model.registerInterfaceWindow(window)
             self.window = window
         }
         if !isOpen {
