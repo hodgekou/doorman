@@ -29,6 +29,8 @@ wait "$PID" || CODE=$?
 echo "Smoke test failed: Doorman exited after less than ${DURATION}s (exit code ${CODE})." >&2
 echo "--- output ---" >&2
 cat "$LOG" >&2
+# 最新的一份崩溃报告（文件名由系统生成，不含空格或换行）
+# shellcheck disable=SC2012
 REPORT="$(ls -t "$HOME/Library/Logs/DiagnosticReports"/Doorman-*.ips 2>/dev/null | head -1 || true)"
 if [ -n "$REPORT" ]; then
   echo "--- crash report: ${REPORT} ---" >&2
