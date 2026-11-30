@@ -303,6 +303,7 @@ struct SubmenuRow<Items: View>: View {
 // MARK: - 外部链接行
 
 /// 设置页里的一行外部链接：标题 + 说明，点击后用默认浏览器打开。
+/// 用 Link 而不是 Button，旁白的「链接」转子才能找到它。
 struct LinkRow: View {
     let symbol: String
     let title: String
@@ -310,29 +311,29 @@ struct LinkRow: View {
     let address: String
 
     var body: some View {
-        Button {
-            ExternalLink.open(address)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(AppFont.title3)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(AppFont.body.weight(.medium))
-                    Text(detail).font(AppFont.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        if let url = URL(string: address) {
+            Link(destination: url) {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol)
+                        .font(AppFont.title3)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(AppFont.body.weight(.medium)).foregroundStyle(.primary)
+                        Text(detail).font(AppFont.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 12)
+                    Image(systemName: "arrow.up.right")
+                        .font(AppFont.callout)
+                        .foregroundStyle(.tertiary)
                 }
-                Spacer(minLength: 12)
-                Image(systemName: "arrow.up.right")
-                    .font(AppFont.callout)
-                    .foregroundStyle(.tertiary)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .help(address)
         }
-        .buttonStyle(.plain)
-        .help(address)
     }
 }
 

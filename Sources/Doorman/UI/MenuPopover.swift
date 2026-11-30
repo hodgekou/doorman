@@ -54,7 +54,7 @@ struct MenuPopover: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .frame(width: 22, height: 22)
-            Text("Doorman").font(AppFont.headline)
+            Text(Product.current.name).font(AppFont.headline)
             Spacer()
             StatusPill(text: summary.headline, tone: summary.tone)
         }
