@@ -24,5 +24,9 @@ let package = Package(
             name: "DoormanCoreTests",
             dependencies: ["DoormanCore"]
         ),
+        .testTarget(
+            name: "DoormanTests",
+            dependencies: ["Doorman", "DoormanCore"]
+        ),
     ]
 )

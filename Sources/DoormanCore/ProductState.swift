@@ -10,6 +10,7 @@ public enum ProductState: Sendable, Equatable {
         case paused
         case bluetoothOff
         case bluetoothUnauthorized
+        case bluetoothUnsupported
         case resampling
         case notFoundAfterWake
         case signalUnstable
@@ -29,6 +30,7 @@ public enum ProductState: Sendable, Equatable {
         switch presence {
         case .unavailable(.bluetoothOff): return .notReady(.bluetoothOff)
         case .unavailable(.bluetoothUnauthorized): return .notReady(.bluetoothUnauthorized)
+        case .unavailable(.bluetoothUnsupported): return .notReady(.bluetoothUnsupported)
         case .unavailable(.notFoundAfterWake): return .notReady(.notFoundAfterWake)
         case .resampling: return .notReady(.resampling)
         default: break

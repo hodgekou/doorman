@@ -17,6 +17,7 @@ extension MonitorIssue {
         switch self {
         case .bluetoothOff: return L("蓝牙已关闭")
         case .bluetoothUnauthorized: return L("没有蓝牙权限")
+        case .bluetoothUnsupported: return L("不支持低功耗蓝牙")
         case .notFoundAfterWake: return L("唤醒后未找到设备")
         }
     }
@@ -29,6 +30,7 @@ extension InterruptReason {
         case .paused: return L("监控暂停")
         case .systemSleep: return L("系统睡眠")
         case .sessionSwitched: return L("切换会话")
+        case .sessionLocked: return L("屏幕已锁定")
         case .sensorUnavailable: return L("本机蓝牙不可用")
         case .sensorRestored: return L("本机蓝牙恢复")
         case .idleUnreadable: return L("读不到键鼠空闲时长")
@@ -86,6 +88,7 @@ extension ProductState.NotReadyReason {
         case .paused: return L("已暂停")
         case .bluetoothOff: return L("蓝牙已关闭")
         case .bluetoothUnauthorized: return L("没有蓝牙权限")
+        case .bluetoothUnsupported: return L("不支持低功耗蓝牙")
         case .resampling: return L("正在寻找设备")
         case .notFoundAfterWake: return L("找不到设备")
         case .signalUnstable: return L("主设备信号不稳定")
@@ -142,6 +145,7 @@ extension AppModel {
         case .unknown: return L("正在打开蓝牙…首次使用时请在系统弹窗中允许 Doorman 使用蓝牙。")
         case .poweredOn: return L("正在扫描附近设备…")
         case .poweredOff: return L("蓝牙已关闭，请先打开蓝牙。")
+        case .resetting: return L("蓝牙正在重置…")
         case .unauthorized: return L("Doorman 没有蓝牙权限，请在「系统设置 › 隐私与安全性 › 蓝牙」中允许。")
         case .unsupported: return L("这台 Mac 不支持低功耗蓝牙。")
         }

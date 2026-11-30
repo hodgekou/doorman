@@ -93,4 +93,45 @@ struct PresenceMachineTests {
         #expect(!m.isStablyNear(at: t0 + .seconds(9)))
         #expect(m.isStablyNear(at: t0 + .seconds(10)))
     }
+
+    @Test("按不可用蓝牙状态重建时递增 epoch、保持原因且不超时为找不到设备")
+    func restartUnavailablePreservesReasonAndEpoch() {
+        for issue in [MonitorIssue.bluetoothOff, .bluetoothUnauthorized, .bluetoothUnsupported] {
+            var m = PresenceMachine(now: t0)
+            _ = m.sensorUnavailable(issue)
+            let beforeEpoch = m.epoch
+
+            m.restartUnavailable(issue)
+            #expect(m.epoch == beforeEpoch + 1)
+            #expect(m.state == .unavailable(issue))
+            #expect(m.isSensorBlocked)
+            #expect(m.onTick(at: t0 + .seconds(30)).isEmpty)
+            #expect(m.state == .unavailable(issue))
+            #expect(m.onSample(-50, at: t0 + .seconds(31), epoch: beforeEpoch).isEmpty)
+            #expect(m.onSample(-50, at: t0 + .seconds(32), epoch: m.epoch).isEmpty)
+
+            m.sensorAvailable(at: t0 + .seconds(35))
+            #expect(m.state == .resampling(since: t0 + .seconds(35)))
+            #expect(m.epoch == beforeEpoch + 2)
+        }
+    }
+
+    @Test("ProductState 准确区分蓝牙关闭、未授权与不支持")
+    func productStateBluetoothReasons() {
+        #expect(
+            ProductState.derive(
+                hasDevice: true, autoLockEnabled: true, paused: false,
+                presence: .unavailable(.bluetoothOff), gateEndedByUser: false, canLock: true)
+                == .notReady(.bluetoothOff))
+        #expect(
+            ProductState.derive(
+                hasDevice: true, autoLockEnabled: true, paused: false,
+                presence: .unavailable(.bluetoothUnauthorized), gateEndedByUser: false, canLock: true)
+                == .notReady(.bluetoothUnauthorized))
+        #expect(
+            ProductState.derive(
+                hasDevice: true, autoLockEnabled: true, paused: false,
+                presence: .unavailable(.bluetoothUnsupported), gateEndedByUser: false, canLock: true)
+                == .notReady(.bluetoothUnsupported))
+    }
 }

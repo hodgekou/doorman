@@ -97,6 +97,12 @@ extension AppModel {
                 tone: .warn, heroSymbol: "exclamationmark.shield.fill", menuSymbol: "exclamationmark.shield",
                 issue: .init(message: L("Doorman 需要蓝牙权限"), actionTitle: L("去授权"), fix: .openPermissions)
             )
+        case .notReady(.bluetoothUnsupported):
+            return StatusSummary(
+                headline: L("不支持低功耗蓝牙"), detail: L("这台 Mac 不支持低功耗蓝牙。"),
+                tone: .warn, heroSymbol: "exclamationmark.shield.fill", menuSymbol: "exclamationmark.shield",
+                issue: nil
+            )
         case .notReady(.resampling):
             return StatusSummary(
                 headline: L("正在寻找设备"), detail: L("正在连接 %@…", device),

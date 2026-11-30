@@ -2,10 +2,21 @@ import AppKit
 import CoreGraphics
 import DoormanCore
 
+@MainActor
+protocol SessionObserving: AnyObject {
+    var onStateChange: (@MainActor (SessionState) -> Void)? { get set }
+    var onWillSleep: (@MainActor () -> Void)? { get set }
+    var onDidWake: (@MainActor () -> Void)? { get set }
+    var onSessionResignActive: (@MainActor () -> Void)? { get set }
+    var onSessionBecomeActive: (@MainActor () -> Void)? { get set }
+    var state: SessionState { get }
+    func poll()
+}
+
 /// ③ 会话观察：只报告系统观察到的事实。
 /// 两路信号均未文档化（M0 用独立观测做对照验证），一致才算数。
 @MainActor
-final class SessionObserver {
+final class SessionObserver: SessionObserving {
     var onStateChange: (@MainActor (SessionState) -> Void)?
     var onWillSleep: (@MainActor () -> Void)?
     var onDidWake: (@MainActor () -> Void)?

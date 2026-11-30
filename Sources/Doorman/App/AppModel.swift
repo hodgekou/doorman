@@ -65,11 +65,57 @@ enum SystemSettingsPane {
 /// 所有逻辑都在主线程同步执行。
 @MainActor
 final class AppModel: ObservableObject {
+    @MainActor
+    struct Dependencies {
+        var scanner: any ScannerControlling
+        var sessionObserver: any SessionObserving
+        var overlay: any WarningPresenting
+        var notifier: any Notifying
+        var makeLockMethod: @MainActor (LockMethodKind) -> any LockMethod
+        var now: @MainActor () -> Instant
+        var date: @MainActor () -> Date
+        var lastInputAt: @MainActor (Instant) -> Instant?
+        var secondsSinceLastInput: @MainActor () -> Double?
+        var bluetoothPermission: @MainActor () -> PermissionStatus
+        var accessibilityTrusted: @MainActor () -> Bool
+        var saveSettings: @MainActor (AppSettings) -> Void
+        var saveLog: @MainActor (LockLog) -> Void
+        var notificationCenter: NotificationCenter
+        var isWindowVisible: @MainActor (NSWindow) -> Bool
+
+        static func live(logStore: LogStore) -> Dependencies {
+            Dependencies(
+                scanner: Scanner(),
+                sessionObserver: SessionObserver(),
+                overlay: WarningOverlay(),
+                notifier: Notifier(),
+                makeLockMethod: { LockMethods.make($0) },
+                now: { .now },
+                date: { Date() },
+                lastInputAt: { IdleClock.lastInputAt(now: $0) },
+                secondsSinceLastInput: { IdleClock.secondsSinceLastInput() },
+                bluetoothPermission: { Scanner.permission },
+                accessibilityTrusted: { AXIsProcessTrusted() },
+                saveSettings: { $0.save() },
+                saveLog: { logStore.save($0) },
+                notificationCenter: .default,
+                isWindowVisible: { $0.isVisible && $0.occlusionState.contains(.visible) }
+            )
+        }
+    }
+
     @Published var settings: AppSettings {
         didSet {
+            guard !isNormalizingSettings else { return }
             let normalized = settings.normalized()
-            if normalized != settings { settings = normalized }
-            if settings != oldValue { applySettings(old: oldValue) }
+            if normalized != settings {
+                isNormalizingSettings = true
+                settings = normalized
+                isNormalizingSettings = false
+            }
+            if settings != oldValue {
+                applySettings(old: oldValue)
+            }
         }
     }
 
@@ -106,7 +152,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastLockDate: Date?
     @Published private(set) var lastLockLatency: Double?
     @Published private(set) var signalHistory: [SignalPoint] = []
-    @Published private(set) var bluetoothPermission: PermissionStatus = Scanner.permission
+    @Published private(set) var bluetoothPermission: PermissionStatus = .notDetermined
     @Published private(set) var notificationPermission: PermissionStatus = .notDetermined
     @Published private(set) var accessibilityPermission: PermissionStatus = .notNeeded
 
@@ -118,19 +164,19 @@ final class AppModel: ObservableObject {
     private let signalHistoryLength = 120
     /// 信号历史一直在这里累积；只有界面可见时才同步到 @Published 的 signalHistory。
     private var signalBuffer: [SignalPoint] = []
-    private let interfaceWindows = NSHashTable<NSWindow>.weakObjects()
+    private let windowTracker: InterfaceWindowTracker
     private let signalGapThreshold: Duration = .seconds(3)
 
+    private let dependencies: Dependencies
     private var presenceMachine: PresenceMachine
     private var gate: LockGate
     private var tracker: LockAttemptTracker
-    private var lockMethod: LockMethod
+    private var lockMethod: any LockMethod
     let updater = AppUpdater()
-    private let scanner = Scanner()
-    private let sessionObserver = SessionObserver()
-    private let overlay = WarningOverlay()
-    private let notifier = Notifier()
-    private let logStore = LogStore()
+    private let scanner: any ScannerControlling
+    private let sessionObserver: any SessionObserving
+    private let overlay: any WarningPresenting
+    private let notifier: any Notifying
     private var timer: Timer?
     private var departureAt: Instant?
     private var lastObservedLockAt: Date?
@@ -138,23 +184,88 @@ final class AppModel: ObservableObject {
     private var discoveryActive: Bool { discoveryClients > 0 }
     /// 当前登录会话是否在前台；快速切换到其他用户时为 false
     private var sessionActive = true
+    /// 系统是否处于睡眠期间；收到 willSleep 即冻结检测与采样，直到 didWake 恢复
+    private var isSleeping = false
+    /// 防止 settings.didSet 写回归一化值时重入触发 applySettings
+    private var isNormalizingSettings = false
     /// 截图模式下为 false：示例数据不写入用户设置
     private var persistenceEnabled = true
 
-    init() {
+    /// 供测试检验当前在场状态机的 epoch、窗口注册数量与 applySettings 执行次数。
+    var monitoringEpoch: Int { presenceMachine.epoch }
+    var registeredInterfaceWindowCount: Int { windowTracker.registeredCount }
+    private(set) var applySettingsCount = 0
+
+    convenience init() {
         let loaded = AppSettings.load()
-        L10n.current = loaded.language.resolved
-        let config = loaded.config
-        settings = loaded
-        launchAtLogin = LoginItem.isEnabled
-        presenceMachine = PresenceMachine(config: config, now: .now)
+        let logStore = LogStore()
+        self.init(
+            initialSettings: loaded,
+            initialLog: logStore.load(),
+            dependencies: .live(logStore: logStore),
+            autoStart: true
+        )
+    }
+
+    init(
+        initialSettings: AppSettings,
+        initialLog: LockLog = LockLog(),
+        dependencies: Dependencies,
+        autoStart: Bool = false
+    ) {
+        let normalized = initialSettings.normalized()
+        self.dependencies = dependencies
+        self.scanner = dependencies.scanner
+        self.sessionObserver = dependencies.sessionObserver
+        self.overlay = dependencies.overlay
+        self.notifier = dependencies.notifier
+        self.windowTracker = InterfaceWindowTracker(
+            center: dependencies.notificationCenter,
+            isVisible: dependencies.isWindowVisible
+        )
+
+        L10n.current = normalized.language.resolved
+        let config = normalized.config
+        let now = dependencies.now()
+        settings = normalized
+        launchAtLogin = autoStart ? LoginItem.isEnabled : false
+        bluetoothPermission = dependencies.bluetoothPermission()
+        presenceMachine = PresenceMachine(config: config, now: now)
         gate = LockGate(config: config)
         tracker = LockAttemptTracker(confirmTimeout: config.confirmTimeout)
-        lockMethod = LockMethods.make(loaded.lockMethod)
-        presence = .resampling(since: .now)
-        log = LogStore().load()
+        lockMethod = dependencies.makeLockMethod(normalized.lockMethod)
+        presence = presenceMachine.state
+        log = initialLog
         wire()
-        start()
+        if autoStart {
+            start()
+        } else {
+            scanner.mode = settings.samplingMode
+            scanner.bind(settings.boundDeviceID)
+            scanner.epoch = presenceMachine.epoch
+            publish()
+        }
+    }
+
+    // MARK: - 监控状态判定
+
+    /// 当前是否处于活跃监控环境（未暂停、当前会话在前台、系统未睡眠）。
+    private var isMonitoringEnvironmentActive: Bool {
+        !paused && sessionActive && !isSleeping
+    }
+
+    private var isSessionLocked: Bool {
+        sessionObserver.state == .locked
+    }
+
+    /// 仅蓝牙关闭、未授权、不支持三种持续不可用状态会阻塞监控。
+    private var unavailableBluetoothIssue: MonitorIssue? {
+        switch bluetooth {
+        case .poweredOff: return .bluetoothOff
+        case .unauthorized: return .bluetoothUnauthorized
+        case .unsupported: return .bluetoothUnsupported
+        case .unknown, .poweredOn, .resetting: return nil
+        }
     }
 
     // MARK: - 用户操作
@@ -167,7 +278,7 @@ final class AppModel: ObservableObject {
         }
         let round = LockRound(reason: .manual)
         let called = lockMethod.lock()
-        tracker.begin(round, at: .now, departureAt: nil)
+        tracker.begin(round, at: dependencies.now(), departureAt: nil)
         record(.manualLock, reason: .manual, note: lockMethod.kind.title)
         if !called {
             record(.lockCallFailed, reason: round.reason, note: L("锁屏调用返回失败，等待会话确认"))
@@ -199,8 +310,8 @@ final class AppModel: ObservableObject {
     func startDiscovery() {
         discoveryClients += 1
         guard discoveryClients == 1 else { return }
-        // 暂停期间不扫描、不连接；恢复时 restartMonitoring 会把扫描带起来
-        if !paused { scanner.start() }
+        // 暂停、睡眠或会话切出期间不扫描、不连接；恢复时 restartMonitoring 会把扫描带起来
+        if isMonitoringEnvironmentActive { scanner.start() }
         scanner.setDiscovery(true)
     }
 
@@ -209,12 +320,12 @@ final class AppModel: ObservableObject {
         discoveryClients -= 1
         guard discoveryClients == 0 else { return }
         scanner.setDiscovery(false)
-        if settings.boundDeviceID == nil || paused { scanner.stop() }
+        if settings.boundDeviceID == nil || !isMonitoringEnvironmentActive { scanner.stop() }
     }
 
     func clearLog() {
         log.clear()
-        logStore.save(log)
+        dependencies.saveLog(log)
     }
 
     func requestAccessibility() {
@@ -225,7 +336,7 @@ final class AppModel: ObservableObject {
 
     /// 未请求过：创建 CBCentralManager 触发系统弹窗；已拒绝：打开系统设置。
     func requestBluetoothPermission() {
-        if Scanner.permission == .denied {
+        if dependencies.bluetoothPermission() == .denied {
             openSystemSettings(.bluetooth)
         } else {
             scanner.start()
@@ -253,10 +364,10 @@ final class AppModel: ObservableObject {
     /// 只在值变化时赋值：@Published 每次赋值都会触发界面刷新，重复刷新既浪费，
     /// 在布局过程中触发还会让 AppKit 抛出约束更新异常。
     func refreshPermissions() {
-        updateIfChanged(\.bluetoothPermission, Scanner.permission)
+        updateIfChanged(\.bluetoothPermission, dependencies.bluetoothPermission())
         let accessibility: PermissionStatus =
             settings.lockMethod == .shortcut
-            ? (AXIsProcessTrusted() ? .granted : .notDetermined)
+            ? (dependencies.accessibilityTrusted() ? .granted : .notDetermined)
             : .notNeeded
         updateIfChanged(\.accessibilityPermission, accessibility)
         notifier.fetchPermission { [weak self] status in
@@ -318,21 +429,28 @@ final class AppModel: ObservableObject {
 
     // MARK: - 每秒一次
 
-    private func tick() {
-        let now = ContinuousClock.now
+    func tick() {
+        let now = dependencies.now()
         sessionObserver.poll()
 
-        if paused, let until = pausedUntil, Date() >= until {
+        if !isSleeping, paused, let until = pausedUntil, dependencies.date() >= until {
             resume()
         }
 
-        // 会话被切走（快速切换用户）期间扫描已停，不能把「没有样本」当成失联去申请锁屏
-        if !paused, sessionActive, settings.boundDeviceID != nil {
+        let locked = isSessionLocked
+        if locked {
+            revokeActiveGateForLockedSession()
+        }
+
+        // 暂停、会话切出或睡眠期间扫描已停，冻结在场检测与活动守卫，不能把「没有样本」当成失联。
+        if isMonitoringEnvironmentActive, settings.boundDeviceID != nil {
             handle(presenceMachine.onTick(at: now))
-            if gate.isEndedByUser, presenceMachine.isStablyNear(at: now) {
-                gate.onStableNear()
+            if !locked {
+                if gate.isEndedByUser, presenceMachine.isStablyNear(at: now) {
+                    gate.onStableNear()
+                }
+                handle(gate.onTick(at: now, lastInputAt: dependencies.lastInputAt(now)))
             }
-            handle(gate.onTick(at: now, lastInputAt: IdleClock.lastInputAt(now: now)))
         }
 
         if let outcome = tracker.onTick(at: now, session: sessionObserver.state) {
@@ -345,7 +463,7 @@ final class AppModel: ObservableObject {
         if tickCount % 5 == 0 {
             refreshPermissions()
         } else {
-            updateIfChanged(\.bluetoothPermission, Scanner.permission)
+            updateIfChanged(\.bluetoothPermission, dependencies.bluetoothPermission())
         }
         publish()
     }
@@ -367,7 +485,7 @@ final class AppModel: ObservableObject {
         signalBuffer.append(
             SignalPoint(
                 id: signalCounter,
-                date: Date(),
+                date: dependencies.date(),
                 raw: raw,
                 estimate: estimate,
                 segment: signalSegment
@@ -378,11 +496,13 @@ final class AppModel: ObservableObject {
     }
 
     private func receiveSample(_ rssi: Int, epoch: Int) {
-        guard !paused else { return }
-        let now = ContinuousClock.now
+        guard isMonitoringEnvironmentActive, settings.boundDeviceID != nil else { return }
+        let now = dependencies.now()
         let wasNear = presenceMachine.state == .near
         let effects = presenceMachine.onSample(rssi, at: now, epoch: epoch)
-        if epoch == presenceMachine.epoch { pendingRaw = rssi }
+        if epoch == presenceMachine.epoch, rssi < 0, !presenceMachine.isSensorBlocked {
+            pendingRaw = rssi
+        }
         if wasNear, case .leaving(_) = presenceMachine.state {
             departureAt = now
         }
@@ -408,8 +528,22 @@ final class AppModel: ObservableObject {
     }
 
     private func requestAutoLock(_ reason: LockReason) {
-        guard settings.autoLockEnabled, !tracker.isPending else { return }
+        guard settings.autoLockEnabled,
+            isMonitoringEnvironmentActive,
+            !isSessionLocked,
+            !tracker.isPending
+        else { return }
         gate.onLockWanted(reason)
+    }
+
+    private func revokeActiveGateForLockedSession() {
+        switch gate.phase {
+        case .holding, .warning:
+            handle(gate.revoke(.sessionLocked))
+            overlay.hide()
+        case .closed, .released, .endedByUser:
+            break
+        }
     }
 
     // MARK: - 活动守卫的输出
@@ -440,11 +574,12 @@ final class AppModel: ObservableObject {
     /// 复核时现读键鼠空闲时长；复核与 lock() 在同一个同步调用里，中间不 await、不切线程。
     private func executeLock(_ round: LockRound, warningStartedAt: Instant) {
         sessionObserver.poll()
+        let now = dependencies.now()
         let decision = ExecutionCheck.evaluate(
             round: round,
             currentRoundID: gate.currentRoundID,
             session: sessionObserver.state,
-            lastInputAt: IdleClock.lastInputAt(now: .now),
+            lastInputAt: dependencies.lastInputAt(now),
             warningStartedAt: warningStartedAt
         )
 
@@ -454,7 +589,7 @@ final class AppModel: ObservableObject {
                 let called = lockMethod.lock()
                 autoLockCalls += 1
                 gate.finishExecution()
-                tracker.begin(round, at: .now, departureAt: departureAt)
+                tracker.begin(round, at: now, departureAt: departureAt)
                 if !called {
                     record(.lockCallFailed, reason: round.reason, note: L("锁屏调用返回失败，等待会话确认"))
                 }
@@ -490,9 +625,10 @@ final class AppModel: ObservableObject {
     private func handle(_ outcome: AttemptOutcome) {
         switch outcome {
         case .observedLocked(let round, let latency):
+            let now = dependencies.date()
             // 「锁屏后很快解锁」只对自动锁屏有意义；手动 / 测试锁屏不算误锁线索
-            lastObservedLockAt = round.reason == .manual ? nil : Date()
-            lastLockDate = Date()
+            lastObservedLockAt = round.reason == .manual ? nil : now
+            lastLockDate = now
             lastLockLatency = latency?.secondsValue
             if let latency {
                 lastLockSummary = L("%1$@ · %2$.1f 秒", round.reason.title, latency.secondsValue)
@@ -516,77 +652,119 @@ final class AppModel: ObservableObject {
     private func sessionChanged(_ state: SessionState) {
         let before = session
         session = state
-        guard state == .unlocked, before != .unlocked else { return }
+        if state == .locked {
+            revokeActiveGateForLockedSession()
+            overlay.hide()
+            publish()
+            return
+        }
+        guard state == .unlocked, before != .unlocked else {
+            publish()
+            return
+        }
         if let at = lastObservedLockAt {
-            let elapsed = Date().timeIntervalSince(at)
+            let elapsed = dependencies.date().timeIntervalSince(at)
             if elapsed < 15 {
                 record(.quickUnlockClue, note: L("锁屏后 %d 秒内解锁，误锁线索", Int(elapsed)))
             }
         }
         lastObservedLockAt = nil
         tracker.onUnlocked()
+        publish()
     }
 
     private func systemWillSleep() {
+        isSleeping = true
         handle(gate.revoke(.systemSleep))
         if let round = tracker.cancelPending(.systemSleep) {
             record(.revoked, reason: round.reason, note: L("睡眠，作废待确认请求"))
         }
         overlay.hide()
+        scanner.stop()
+        departureAt = nil
         publish()
     }
 
     private func sessionResignActive() {
+        sessionActive = false
         handle(gate.revoke(.sessionSwitched))
         if let round = tracker.cancelPending(.sessionSwitched) {
             record(.revoked, reason: round.reason, note: L("切换会话，作废待确认请求"))
         }
         overlay.hide()
-        sessionActive = false
         scanner.stop()
+        departureAt = nil
         publish()
     }
 
     private func sessionBecomeActive() {
         sessionActive = true
         handle(gate.revoke(.sessionSwitched))
+        overlay.hide()
         restartMonitoring()
     }
 
-    /// 唤醒后的第一次计时可能先于唤醒通知触发，并凭睡前的采样时间判定失联、开出一轮锁屏；
-    /// 这里把它撤掉，等重新采样后再判断。
+    /// 唤醒时解除睡眠冻结，并按当前暂停、会话和蓝牙状态重建监控，从新 epoch 开始。
     private func systemDidWake() {
+        isSleeping = false
+        if paused, let until = pausedUntil, dependencies.date() >= until {
+            paused = false
+            pausedUntil = nil
+        }
         handle(gate.revoke(.systemSleep))
+        overlay.hide()
         restartMonitoring()
     }
 
-    /// 唤醒、切回会话、恢复监控、重新绑定：作废旧 epoch，进入「重新采样中」。
+    /// 唤醒、切回会话、恢复监控、重新绑定：
+    /// 始终作废旧 epoch；若已绑定设备且蓝牙持续不可用，则按当前蓝牙状态重建而不误入「重新采样中」，也不重复发通知。
     private func restartMonitoring() {
-        presenceMachine.restart(at: .now)
+        let now = dependencies.now()
+        if settings.boundDeviceID != nil, let issue = unavailableBluetoothIssue {
+            presenceMachine.restartUnavailable(issue)
+        } else {
+            presenceMachine.restart(at: now)
+        }
         scanner.epoch = presenceMachine.epoch
         departureAt = nil
-        // 设备列表开着时，没绑定设备也要恢复扫描，否则切换用户回来后列表是空的；暂停期间不恢复
-        if !paused, discoveryActive || settings.boundDeviceID != nil {
+        // 设备列表开着时，没绑定设备也要恢复扫描，否则切换用户回来后列表是空的；
+        // 暂停、睡眠或会话切出期间不启动扫描。
+        if isMonitoringEnvironmentActive, discoveryActive || settings.boundDeviceID != nil {
             scanner.start()
         }
         publish()
     }
 
     private func bluetoothChanged(_ availability: BluetoothAvailability) {
+        let previous = bluetooth
         bluetooth = availability
-        let now = ContinuousClock.now
+        // 暂停、切换会话或睡眠期间保留真实可用性，但抑制通知、日志和锁屏等策略副作用。
+        guard isMonitoringEnvironmentActive else {
+            publish()
+            return
+        }
+
+        let now = dependencies.now()
         switch availability {
         case .poweredOn:
             if presenceMachine.isSensorBlocked {
                 handle(gate.revoke(.sensorRestored))
                 presenceMachine.sensorAvailable(at: now)
+            } else if previous == .resetting || previous == .unknown {
+                handle(gate.revoke(.sensorRestored))
+                presenceMachine.restart(at: now)
             }
-        case .poweredOff, .unauthorized, .unsupported:
+        case .resetting:
             guard settings.boundDeviceID != nil else { break }
-            let issue: MonitorIssue = availability == .poweredOff ? .bluetoothOff : .bluetoothUnauthorized
+            handle(gate.revoke(.sensorUnavailable))
+            presenceMachine.restart(at: now)
+            departureAt = nil
+        case .poweredOff, .unauthorized, .unsupported:
+            guard settings.boundDeviceID != nil, let issue = unavailableBluetoothIssue else { break }
+            guard presenceMachine.state != .unavailable(issue) else { break }
             handle(gate.revoke(.sensorUnavailable))
             handle(presenceMachine.sensorUnavailable(issue))
-            if settings.sensorPolicy == .lock {
+            if availability == .poweredOff, settings.sensorPolicy == .lock {
                 requestAutoLock(.sensorUnavailable)
             }
         case .unknown:
@@ -599,23 +777,27 @@ final class AppModel: ObservableObject {
     /// minutes 为 nil 表示直到手动恢复。暂停期间停止扫描并断开连接。
     func pause(minutes: Int?) {
         paused = true
-        pausedUntil = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
+        pausedUntil = minutes.map { dependencies.date().addingTimeInterval(TimeInterval($0 * 60)) }
         handle(gate.revoke(.paused))
         overlay.hide()
         scanner.stop()
+        departureAt = nil
         publish()
     }
 
     func resume() {
         paused = false
         pausedUntil = nil
+        handle(gate.revoke(.paused))
+        overlay.hide()
         restartMonitoring()
     }
 
     // MARK: - 设置
 
     private func applySettings(old: AppSettings) {
-        if persistenceEnabled { settings.save() }
+        applySettingsCount += 1
+        if persistenceEnabled { dependencies.saveSettings(settings) }
         if settings.language != old.language {
             // 所有观察 AppModel 的视图会随 settings 变化重新渲染，文案即时切换
             L10n.current = settings.language.resolved
@@ -630,12 +812,13 @@ final class AppModel: ObservableObject {
             scanner.mode = settings.samplingMode
         }
         if settings.lockMethod != old.lockMethod {
-            lockMethod = LockMethods.make(settings.lockMethod)
+            lockMethod = dependencies.makeLockMethod(settings.lockMethod)
             refreshPermissions()
         }
         if settings.boundDeviceID != old.boundDeviceID {
             handle(gate.revoke(.rebound))
             gate.reset()
+            overlay.hide()
             tracker.record(.idle)
             scanner.bind(settings.boundDeviceID)
             restartMonitoring()
@@ -646,6 +829,7 @@ final class AppModel: ObservableObject {
         if !settings.autoLockEnabled, old.autoLockEnabled {
             handle(gate.revoke(.paused))
             gate.reset()
+            overlay.hide()
         }
         publish()
     }
@@ -720,6 +904,10 @@ final class AppModel: ObservableObject {
             notifier.post(
                 id: "not-ready", title: L("Doorman 没有蓝牙权限"),
                 body: L("请在「系统设置 › 隐私与安全性 › 蓝牙」中允许 Doorman。"))
+        case .bluetoothUnsupported:
+            notifier.post(
+                id: "not-ready", title: L("Doorman：不支持低功耗蓝牙"),
+                body: L("这台 Mac 不支持低功耗蓝牙，无法自动锁屏。"))
         case .notFoundAfterWake:
             notifier.post(
                 id: "not-ready", title: L("Doorman：监控未就绪"),
@@ -729,9 +917,9 @@ final class AppModel: ObservableObject {
     }
 
     private func record(_ kind: LockLogEntry.Kind, reason: LockReason? = nil, latency: Double? = nil, note: String? = nil) {
-        let now = Date()
+        let now = dependencies.date()
         log.append(LockLogEntry(date: now, kind: kind, reason: reason, latencySeconds: latency, note: note), now: now)
-        logStore.save(log)
+        dependencies.saveLog(log)
     }
 
     /// @Published 每次赋值都会让所有观察 AppModel 的视图重新求值，窗口关着也一样。
@@ -756,26 +944,17 @@ final class AppModel: ObservableObject {
     }
 
     private func publishLiveReadings() {
-        guard interfaceVisible else { return }
+        guard windowTracker.hasVisibleWindow else { return }
         updateIfChanged(\.lastRaw, presenceMachine.lastRaw)
         updateIfChanged(\.estimate, presenceMachine.estimate)
-        updateIfChanged(\.idleSeconds, IdleClock.secondsSinceLastInput())
+        updateIfChanged(\.idleSeconds, dependencies.secondsSinceLastInput())
         if signalHistory.last?.id != signalBuffer.last?.id { signalHistory = signalBuffer }
-    }
-
-    private var interfaceVisible: Bool {
-        interfaceWindows.allObjects.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
     }
 
     /// 设置窗口、首次引导和菜单栏弹出窗口各登记一次。
     func registerInterfaceWindow(_ window: NSWindow) {
-        guard !interfaceWindows.contains(window) else { return }
-        interfaceWindows.add(window)
-        // 窗口刚显示出来时立即补上最新读数，不等下一次计时
-        NotificationCenter.default.addObserver(
-            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.publishLiveReadings() }
+        windowTracker.register(window) { [weak self] in
+            self?.publishLiveReadings()
         }
     }
 }
