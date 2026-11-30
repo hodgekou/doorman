@@ -87,7 +87,7 @@ Sources/Doorman/       菜单栏 App
   System/                键鼠空闲、会话观察、锁屏方式、通知、登录项
   UI/                    菜单栏弹出窗口、设置窗口、首次引导、锁前倒计时
   Localization/          英文、日文翻译表
-  Support/               设置、诊断记录存储、本地化入口
+  Support/               设置、诊断记录存储、本地化入口、项目目录（GitHub 链接与兄弟项目）
 Tests/DoormanCoreTests/ 单测，以及「用着电脑时不会锁」的轨迹回放
 Support/               Info.plist、entitlements、图标、InfoPlist.strings
 docs/                  GitHub Pages 网站
