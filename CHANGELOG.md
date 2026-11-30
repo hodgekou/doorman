@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-30
+
 - Fixed: Doorman no longer uses several percent of a CPU core while its windows are closed. It was redrawing the menu bar popover and the Settings window in the background every second.
 
 - Doorman is now licensed under the GNU General Public License v3.0 instead of the MIT license. Versions up to 0.2.1 remain available under the MIT license.
