@@ -124,6 +124,11 @@ details{background:var(--surface);border:1px solid var(--line);border-radius:14p
 summary{cursor:pointer;font-weight:600;font-size:17px}
 details p{color:var(--muted);margin-top:10px}
 
+/* 更多作品 */
+a.card{color:inherit}
+a.card:hover{text-decoration:none;border-color:var(--accent)}
+.more-all{margin-top:24px;font-weight:600}
+
 footer{padding:40px 0 56px;color:var(--faint);font-size:14px;border-top:1px solid var(--line)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 
@@ -284,6 +289,21 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
       </div>
     </div>
   </section>
+
+  <section id="more" style="background:var(--surface-2)">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 data-i18n="more.title">More from hodgekou</h2>
+        <p data-i18n="more.sub">Other open-source projects by the author of Doorman.</p>
+      </div>
+      <div class="grid-3">
+        <a class="card" href="https://github.com/hodgekou/keyfari"><h3>Keyfari</h3><p data-i18n="more.keyfari">Keyboard-driven navigation: click anything by typing a label.</p></a>
+        <a class="card" href="https://github.com/hodgekou/gitdiff"><h3>GitDiff</h3><p data-i18n="more.gitdiff">Lightweight desktop Git client for macOS and Windows.</p></a>
+        <a class="card" href="https://github.com/hodgekou/weread2notion-AI"><h3>weread2notion-AI</h3><p data-i18n="more.weread">Sync WeRead bookshelf, highlights and notes to Notion.</p></a>
+      </div>
+      <p class="more-all"><a href="https://github.com/hodgekou" data-i18n="more.all">All projects by hodgekou</a></p>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -337,6 +357,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
       "q3": "Which device works best?", "a3": "An Apple Watch: it's always on your wrist. An iPhone works too, but a phone left on the desk keeps the signal strong even after you leave.",
       "q5": "Which languages does it support?", "a5": "English, Simplified Chinese and Japanese. Doorman follows your system language by default, and you can switch any time under Settings › General — the change takes effect immediately.",
       "q4": "Is it on the Mac App Store?", "a4": "No. The default lock method uses a private macOS function, which the App Store doesn't allow. Signed and notarized releases are on the roadmap.",
+      "more.title": "More from hodgekou", "more.sub": "Other open-source projects by the author of Doorman.",
+      "more.keyfari": "Keyboard-driven navigation: click anything by typing a label.",
+      "more.gitdiff": "Lightweight desktop Git client for macOS and Windows.",
+      "more.weread": "Sync WeRead bookshelf, highlights and notes to Notion.",
+      "more.all": "All projects by hodgekou",
       "footer.left": "Doorman · Inspired by BLEUnlock, rewritten from scratch.", "footer.right": "Source code on GitHub"
     },
     zh: {
@@ -380,6 +405,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
       "q3": "用哪种设备最好？", "a3": "Apple Watch：一直戴在手上。iPhone 也可以，但手机放在桌上时，你走开了信号依然很强。",
       "q5": "支持哪些语言？", "a5": "简体中文、英文和日文。默认跟随系统语言，也可以随时在「设置 › 通用」里切换，立即生效。",
       "q4": "Mac App Store 上能下载吗？", "a4": "不能。默认的锁屏方式用到了 macOS 的私有函数，App Store 不允许。签名与公证版本在路线图中。",
+      "more.title": "hodgekou 的更多作品", "more.sub": "Doorman 作者的其他开源项目。",
+      "more.keyfari": "键盘驱动导航：敲标签即可点击任何元素。",
+      "more.gitdiff": "轻量的桌面 Git 客户端，支持 macOS 和 Windows。",
+      "more.weread": "微信读书 → Notion 自动同步书架、划线与笔记。",
+      "more.all": "hodgekou 的全部项目",
       "footer.left": "Doorman · 灵感来自 BLEUnlock，从零重写。", "footer.right": "GitHub 源码"
     },
     ja: {
@@ -423,6 +453,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
       "q3": "どのデバイスがおすすめですか？", "a3": "Apple Watch です。常に手首にあるからです。iPhone も使えますが、机に置いたまま離れると信号は強いままになります。",
       "q5": "どの言語に対応していますか？", "a5": "日本語・英語・簡体字中国語に対応しています。既定ではシステムの言語に従い、「設定 › 一般」でいつでも切り替えられます。すぐに反映されます。",
       "q4": "Mac App Store で入手できますか？", "a4": "いいえ。既定のロック方法は macOS の非公開関数を使っており、App Store では許可されていません。署名・公証済みのリリースはロードマップにあります。",
+      "more.title": "hodgekou のほかのプロジェクト", "more.sub": "Doorman の作者によるほかのオープンソースプロジェクト。",
+      "more.keyfari": "キーボードで操作するナビゲーション。ラベルを入力するだけで、どこでもクリック。",
+      "more.gitdiff": "macOS と Windows に対応した軽量なデスクトップ Git クライアント。",
+      "more.weread": "WeRead（微信読書）の本棚・ハイライト・メモを Notion に同期。",
+      "more.all": "hodgekou のすべてのプロジェクト",
       "footer.left": "Doorman · BLEUnlock に着想を得て、ゼロから作り直しました。", "footer.right": "GitHub のソースコード"
     }
   };
