@@ -103,6 +103,14 @@ curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | 
 
 Add `--purge` to also remove settings and lock history. Or quit Doorman from the menu bar and move it from Applications to the Trash.
 
+## More from hodgekou
+
+- [Keyfari](https://github.com/hodgekou/keyfari) — Keyboard-driven navigation: click anything by typing a label.
+- [GitDiff](https://github.com/hodgekou/gitdiff) — Lightweight desktop Git client for macOS and Windows.
+- [weread2notion-AI](https://github.com/hodgekou/weread2notion-AI) — Sync WeRead bookshelf, highlights and notes to Notion.
+
+[All projects by hodgekou](https://github.com/hodgekou)
+
 ## Feedback
 
 Found a problem or have an idea? Please open an [issue](https://github.com/hodgekou/doorman/issues).
