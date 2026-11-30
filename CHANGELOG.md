@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-30
+
+- Fixed: monitoring now freezes cleanly during system sleep and restores on wake, and stops advancing the lock gate while the session is already confirmed locked.
+- Fixed: Bluetooth policy actions are suppressed while paused or switched to another user, only trigger when Bluetooth actually powers off (not during transient resets), and avoid duplicate fault notifications when monitoring restarts.
+- Fixed: stalled Bluetooth RSSI reads now time out and reconnect cleanly instead of getting stuck, with single in-flight read tracking per active connection.
+- Fixed: prevented settings normalization reentrancy, managed window occlusion observers across window reuse and rebuild, and removed a duplicate GitHub repository link from the menu bar popover.
+
 ## [0.3.0] - 2026-11-30
 
 - New **About** pane in Settings with a link to Doorman's GitHub repository and a **More from hodgekou** list of sibling projects. The menu bar popover gains **About Doorman**, **GitHub Repository** and a **More from hodgekou** submenu. Links open in your default browser; Doorman makes no network requests for them.
