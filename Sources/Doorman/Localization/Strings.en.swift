@@ -197,6 +197,19 @@ extension L10nTables {
         // 菜单栏
         "设置…": "Settings…",
         "退出 Doorman": "Quit Doorman",
+        "关于 Doorman": "About Doorman",
+        "GitHub 仓库": "GitHub Repository",
+        "hodgekou 的更多作品": "More from hodgekou",
+        "hodgekou 的全部项目": "All projects by hodgekou",
+
+        // 关于
+        "关于": "About",
+        "版本 %@": "Version %@",
+        "Doorman 是开源软件，以 GPL-3.0 许可证发布。": "Doorman is open source, released under the GPL-3.0 license.",
+        "人一走，Mac 自动锁屏。": "Walk away, and your Mac locks itself.",
+        "键盘驱动导航：敲标签即可点击任何元素。": "Keyboard-driven navigation: click anything by typing a label.",
+        "轻量的桌面 Git 客户端，支持 macOS 和 Windows。": "Lightweight desktop Git client for macOS and Windows.",
+        "微信读书 → Notion 自动同步书架、划线与笔记。": "Sync WeRead bookshelf, highlights and notes to Notion.",
         "立即锁屏": "Lock Now",
         "恢复": "Resume",
         "15 分钟": "15 minutes",

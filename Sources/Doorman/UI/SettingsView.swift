@@ -70,6 +70,7 @@ struct SettingsView: View {
                 case .detection: DetectionPane(model: model)
                 case .permissions: PermissionsPane(model: model)
                 case .diagnostics: DiagnosticsPane(model: model)
+                case .about: AboutPane(model: model)
                 }
             }
             .font(AppFont.body)
@@ -577,5 +578,55 @@ private struct DiagnosticsPane: View {
                 .foregroundStyle(.tertiary)
         }
         .card(padding: 16)
+    }
+}
+
+// MARK: - 关于
+
+private struct AboutPane: View {
+    /// 不读取具体状态，只为了切换界面语言后跟着重新渲染。
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(Product.current.name).font(AppFont.title2)
+                        Text(Product.current.tagline).foregroundStyle(.secondary)
+                        if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                            Text(L("版本 %@", version)).font(AppFont.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                LinkRow(
+                    symbol: "chevron.left.forwardslash.chevron.right",
+                    title: L("GitHub 仓库"),
+                    detail: ExternalLink.display(Product.current.repository),
+                    address: Product.current.repository
+                )
+            } footer: {
+                FooterText(L("Doorman 是开源软件，以 GPL-3.0 许可证发布。"))
+            }
+
+            Section {
+                ForEach(Product.siblings) { product in
+                    LinkRow(symbol: "shippingbox", title: product.name, detail: product.tagline, address: product.repository)
+                }
+                LinkRow(
+                    symbol: "person.crop.circle",
+                    title: L("hodgekou 的全部项目"),
+                    detail: ExternalLink.display(Product.authorProfile),
+                    address: Product.authorProfile
+                )
+            } header: {
+                Text(L("hodgekou 的更多作品"))
+            }
+        }
+        .formStyle(.grouped)
     }
 }

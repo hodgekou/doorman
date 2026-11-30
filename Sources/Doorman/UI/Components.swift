@@ -243,24 +243,96 @@ struct MenuRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
-                Text(title)
-                Spacer()
+            MenuRowLabel(title: title, symbol: symbol, hovering: hover.hovering) {
                 if let shortcut {
                     Text(shortcut).foregroundStyle(.tertiary).font(AppFont.callout)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(hover.hovering ? Color.primary.opacity(0.08) : Color.clear)
-            )
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hover.hovering = $0 }
+    }
+}
+
+/// 菜单行的外观，MenuRow 和 SubmenuRow 共用。
+struct MenuRowLabel<Trailing: View>: View {
+    let title: String
+    let symbol: String
+    let hovering: Bool
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
+            Text(title)
+            Spacer()
+            trailing
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(hovering ? Color.primary.opacity(0.08) : Color.clear)
+        )
+        .contentShape(Rectangle())
+    }
+}
+
+/// 带子菜单的菜单行：外观与 MenuRow 一致，点击后弹出系统菜单。
+struct SubmenuRow<Items: View>: View {
+    let title: String
+    let symbol: String
+    @ViewBuilder let items: Items
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Menu {
+            items
+        } label: {
+            MenuRowLabel(title: title, symbol: symbol, hovering: hover.hovering) {
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary).font(AppFont.callout)
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .onHover { hover.hovering = $0 }
+    }
+}
+
+// MARK: - 外部链接行
+
+/// 设置页里的一行外部链接：标题 + 说明，点击后用默认浏览器打开。
+struct LinkRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let address: String
+
+    var body: some View {
+        Button {
+            ExternalLink.open(address)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(AppFont.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(AppFont.body.weight(.medium))
+                    Text(detail).font(AppFont.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Image(systemName: "arrow.up.right")
+                    .font(AppFont.callout)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(address)
     }
 }
 

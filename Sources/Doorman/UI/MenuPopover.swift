@@ -27,6 +27,17 @@ struct MenuPopover: View {
                 MenuRow(L("设置…"), symbol: "gearshape", shortcut: "⌘,") { model.openSettings(model.settingsSection ?? .overview) }
                     .keyboardShortcut(",")
                 MenuRow(L("检查更新…"), symbol: "arrow.clockwise") { model.updater.checkNow() }
+                MenuRow(L("关于 Doorman"), symbol: "info.circle") { model.openSettings(.about) }
+                MenuRow(L("GitHub 仓库"), symbol: "chevron.left.forwardslash.chevron.right") {
+                    ExternalLink.open(Product.current.repository)
+                }
+                SubmenuRow(title: L("hodgekou 的更多作品"), symbol: "square.grid.2x2") {
+                    ForEach(Product.siblings) { product in
+                        Button("\(product.name) — \(product.tagline)") { ExternalLink.open(product.repository) }
+                    }
+                    Divider()
+                    Button(L("hodgekou 的全部项目")) { ExternalLink.open(Product.authorProfile) }
+                }
                 MenuRow(L("退出 Doorman"), symbol: "power", shortcut: "⌘Q") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             }
