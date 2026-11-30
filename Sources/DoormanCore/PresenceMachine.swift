@@ -8,6 +8,7 @@ public enum LockReason: String, Sendable, Codable, Equatable {
 public enum MonitorIssue: String, Sendable, Codable, Equatable {
     case bluetoothOff
     case bluetoothUnauthorized
+    case bluetoothUnsupported
     case notFoundAfterWake
 }
 
@@ -16,6 +17,7 @@ public enum InterruptReason: String, Sendable, Codable, Equatable {
     case paused
     case systemSleep
     case sessionSwitched
+    case sessionLocked
     case sensorUnavailable
     case sensorRestored
     case idleUnreadable
@@ -145,6 +147,17 @@ public struct PresenceMachine: Sendable {
         estimate = nil
         nearSince = nil
         state = .resampling(since: now)
+    }
+
+    /// 唤醒、切回、恢复或换绑时蓝牙持续不可用：保留旧 epoch 作废语义，但不重复发故障通知。
+    public mutating func restartUnavailable(_ issue: MonitorIssue) {
+        epoch += 1
+        filter.reset()
+        lastSampleAt = nil
+        lastRaw = nil
+        estimate = nil
+        nearSince = nil
+        state = .unavailable(issue)
     }
 
     public mutating func sensorUnavailable(_ issue: MonitorIssue) -> [PresenceEffect] {

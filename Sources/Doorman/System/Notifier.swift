@@ -7,7 +7,20 @@ import UserNotifications
 /// 不标的话，部分编译器版本（如 Swift 6.1）会把闭包推断为 @MainActor 并插入运行时隔离检查，
 /// 在后台队列触发时直接崩溃。
 @MainActor
-final class Notifier {
+protocol Notifying: AnyObject {
+    func requestAuthorization(_ completion: (@MainActor @Sendable () -> Void)?)
+    func fetchPermission(_ completion: @escaping @MainActor @Sendable (PermissionStatus) -> Void)
+    func post(id: String, title: String, body: String)
+}
+
+extension Notifying {
+    func requestAuthorization() {
+        requestAuthorization(nil)
+    }
+}
+
+@MainActor
+final class Notifier: Notifying {
     private let enabled: Bool
 
     init() {

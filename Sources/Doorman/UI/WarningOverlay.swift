@@ -9,11 +9,18 @@ final class WarningModel: ObservableObject {
     @Published var deviceName = ""
 }
 
+@MainActor
+protocol WarningPresenting: AnyObject {
+    func show(until: Instant, total: Int, deviceName: String)
+    func update(now: Instant)
+    func hide()
+}
+
 /// 锁前倒计时：每块屏幕一个非激活的置顶面板。
 /// 不抢焦点、点击穿透（ignoresMouseEvents），键盘输入照常进入当前应用；
 /// 取消靠读取键鼠空闲时长判断，不靠点击倒计时本身。
 @MainActor
-final class WarningOverlay {
+final class WarningOverlay: WarningPresenting {
     private let model = WarningModel()
     private var panels: [NSPanel] = []
     private var until: Instant?
