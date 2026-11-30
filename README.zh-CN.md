@@ -103,6 +103,14 @@ curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | 
 
 加上 `--purge` 会同时删除设置和锁屏记录。也可以先在菜单栏退出 Doorman，再把「应用程序」里的 Doorman 移到废纸篓。
 
+## hodgekou 的更多作品
+
+- [Keyfari](https://github.com/hodgekou/keyfari) — 键盘驱动导航：敲标签即可点击任何元素。
+- [GitDiff](https://github.com/hodgekou/gitdiff) — 轻量的桌面 Git 客户端，支持 macOS 和 Windows。
+- [weread2notion-AI](https://github.com/hodgekou/weread2notion-AI) — 微信读书 → Notion 自动同步书架、划线与笔记。
+
+[hodgekou 的全部项目](https://github.com/hodgekou)
+
 ## 反馈
 
 遇到问题或有建议，欢迎提 [Issue](https://github.com/hodgekou/doorman/issues)。

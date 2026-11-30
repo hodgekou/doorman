@@ -7,6 +7,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case detection
     case permissions
     case diagnostics
+    case about
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .detection: return L("离开检测")
         case .permissions: return L("通用")
         case .diagnostics: return L("诊断与实验")
+        case .about: return L("关于")
         }
     }
 
@@ -27,6 +29,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .detection: return "figure.walk"
         case .permissions: return "gearshape"
         case .diagnostics: return "stethoscope"
+        case .about: return "info.circle"
         }
     }
 }

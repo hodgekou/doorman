@@ -103,6 +103,14 @@ curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | 
 
 `--purge` を付けると、設定とロック履歴も削除します。メニューバーから Doorman を終了し、「アプリケーション」の Doorman をゴミ箱に入れても削除できます。
 
+## hodgekou のほかのプロジェクト
+
+- [Keyfari](https://github.com/hodgekou/keyfari) — キーボードで操作するナビゲーション。ラベルを入力するだけで、どこでもクリック。
+- [GitDiff](https://github.com/hodgekou/gitdiff) — macOS と Windows に対応した軽量なデスクトップ Git クライアント。
+- [weread2notion-AI](https://github.com/hodgekou/weread2notion-AI) — WeRead（微信読書）の本棚・ハイライト・メモを Notion に同期。
+
+[hodgekou のすべてのプロジェクト](https://github.com/hodgekou)
+
 ## フィードバック
 
 問題や提案があれば、[Issue](https://github.com/hodgekou/doorman/issues) からお知らせください。

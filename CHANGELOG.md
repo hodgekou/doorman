@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+- New **About** pane in Settings with a link to Doorman's GitHub repository and a **More from hodgekou** list of sibling projects. The menu bar popover gains **About Doorman**, **GitHub Repository** and a **More from hodgekou** submenu. Links open in your default browser; Doorman makes no network requests for them.
+
 ## [0.2.2] - 2026-11-30
 
 - Fixed: Doorman no longer uses several percent of a CPU core while its windows are closed. It was redrawing the menu bar popover and the Settings window in the background every second.
