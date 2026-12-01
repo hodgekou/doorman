@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-01
+
+- Updates now download in the background: Doorman checks for the newest compatible version, downloads and verifies the full update ahead of time, and only installs and restarts after you confirm. Bluetooth monitoring and auto-lock keep running the whole time.
+- Before installing, Doorman checks the update feed once more: if a newer version has appeared it prepares that one and asks again, and if you are offline it keeps the downloaded update and asks you to try later. A corrupted download is discarded and fetched again.
+- A new **Pre-download updates in background** setting (on by default) works together with automatic update checks. Turning either off stops background downloads.
+- Fixed: the `curl … | bash` installer now waits for a running Doorman to quit before replacing it, and `--uninstall --purge` also removes cached updates.
+
 ## [0.3.2] - 2026-12-01
 
 - Upgraded the GitHub repository entry in Settings → About and the app menu to **Star on GitHub**, with one-click starring via local `gh` CLI (silently falling back to the default browser when unavailable) and a dedicated browser-open button.
