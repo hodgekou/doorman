@@ -30,13 +30,18 @@ enum Product: String, CaseIterable, Identifiable {
         }
     }
 
-    var repository: String {
+    /// 内置白名单仓库路径（owner/repo），仅用于本项目已知仓库，不接受任意外部输入。
+    var repositorySlug: String {
         switch self {
-        case .doorman: return "https://github.com/hodgekou/doorman"
-        case .keyfari: return "https://github.com/hodgekou/keyfari"
-        case .gitDiff: return "https://github.com/hodgekou/gitdiff"
-        case .weread2notion: return "https://github.com/hodgekou/weread2notion-AI"
+        case .doorman: return "hodgekou/doorman"
+        case .keyfari: return "hodgekou/keyfari"
+        case .gitDiff: return "hodgekou/gitdiff"
+        case .weread2notion: return "hodgekou/weread2notion-AI"
         }
+    }
+
+    var repository: String {
+        "https://github.com/\(repositorySlug)"
     }
 
     var tagline: String {

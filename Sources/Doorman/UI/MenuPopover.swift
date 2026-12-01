@@ -22,12 +22,36 @@ struct MenuPopover: View {
                     .font(AppFont.caption)
                     .foregroundStyle(.secondary)
             }
+            if model.starSuccessNoticeVisible {
+                HStack(spacing: 6) {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(StarTheme.amber)
+                    Text(L("感谢支持！已为 Doorman 点亮 Star"))
+                        .font(AppFont.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(StarTheme.amber.opacity(0.12))
+                )
+            }
             Divider()
             VStack(spacing: 0) {
                 MenuRow(L("设置…"), symbol: "gearshape", shortcut: "⌘,") { model.openSettings(model.settingsSection ?? .overview) }
                     .keyboardShortcut(",")
                 MenuRow(L("检查更新…"), symbol: "arrow.clockwise") { model.updater.checkNow() }
                 MenuRow(L("关于 Doorman"), symbol: "info.circle") { model.openSettings(.about) }
+                MenuRow(
+                    model.isStarringSelf ? L("正在点 Star…") : L("给 Doorman 点个 Star"),
+                    symbol: model.starredSelf ? "star.fill" : "star",
+                    symbolColor: StarTheme.amber
+                ) {
+                    model.starOnGitHub()
+                }
+                .disabled(model.isStarringSelf)
                 SubmenuRow(title: L("hodgekou 的更多作品"), symbol: "square.grid.2x2") {
                     ForEach(Product.siblings) { product in
                         Button("\(product.name) — \(product.tagline)") { ExternalLink.open(product.repository) }

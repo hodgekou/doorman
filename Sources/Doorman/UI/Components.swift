@@ -230,20 +230,22 @@ final class HoverState: ObservableObject {
 struct MenuRow: View {
     let title: String
     let symbol: String
+    var symbolColor: Color?
     var shortcut: String?
     let action: () -> Void
     @StateObject private var hover = HoverState()
 
-    init(_ title: String, symbol: String, shortcut: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, symbol: String, symbolColor: Color? = nil, shortcut: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
+        self.symbolColor = symbolColor
         self.shortcut = shortcut
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            MenuRowLabel(title: title, symbol: symbol, hovering: hover.hovering) {
+            MenuRowLabel(title: title, symbol: symbol, symbolColor: symbolColor, hovering: hover.hovering) {
                 if let shortcut {
                     Text(shortcut).foregroundStyle(.tertiary).font(AppFont.callout)
                 }
@@ -258,12 +260,15 @@ struct MenuRow: View {
 struct MenuRowLabel<Trailing: View>: View {
     let title: String
     let symbol: String
+    var symbolColor: Color?
     let hovering: Bool
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
+            Image(systemName: symbol)
+                .frame(width: 18)
+                .foregroundStyle(symbolColor ?? Color.secondary)
             Text(title)
             Spacer()
             trailing
@@ -297,6 +302,106 @@ struct SubmenuRow<Items: View>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .onHover { hover.hovering = $0 }
+    }
+}
+
+// MARK: - GitHub Star
+
+/// Star 按钮统一琥珀金色（浅色 #d97706 / 深色 #fbbf24）。
+enum StarTheme {
+    static let amber = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            let match = appearance.bestMatch(from: [.darkAqua, .aqua])
+            if match == .darkAqua {
+                return NSColor(srgbRed: 251.0 / 255.0, green: 191.0 / 255.0, blue: 36.0 / 255.0, alpha: 1.0)
+            }
+            return NSColor(srgbRed: 217.0 / 255.0, green: 119.0 / 255.0, blue: 6.0 / 255.0, alpha: 1.0)
+        }
+    )
+}
+
+/// 设置 → 关于页的「支持 Doorman」行：左侧标题与副文案，右侧等高的主 Star 按钮与浏览器外链按钮。
+struct SupportStarRow: View {
+    let starred: Bool
+    let isStarring: Bool
+    let showSuccessNotice: Bool
+    let onStar: () -> Void
+    let onOpenBrowser: () -> Void
+    @StateObject private var hover = HoverState()
+
+    private var primaryTitle: String {
+        if isStarring { return L("正在点 Star…") }
+        return starred ? L("已点 Star") : L("点个 Star")
+    }
+
+    var body: some View {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let showFilledStar = starred || hover.hovering
+        let starScale: CGFloat = (!starred && !isStarring && hover.hovering && !reduceMotion) ? 1.12 : 1.0
+
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("支持 Doorman"))
+                    .font(AppFont.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text(L("觉得好用？在 GitHub 点个 Star，帮助更多人发现它"))
+                    .font(AppFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showSuccessNotice {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                        Text(L("感谢支持！已为 Doorman 点亮 Star"))
+                    }
+                    .font(AppFont.caption.weight(.medium))
+                    .foregroundStyle(StarTheme.amber)
+                    .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 6) {
+                Button(action: onStar) {
+                    HStack(spacing: 6) {
+                        if isStarring {
+                            ProgressView()
+                                .controlSize(.small)
+                                .scaleEffect(0.75)
+                                .frame(width: 14, height: 14)
+                        } else {
+                            ZStack {
+                                Image(systemName: "star")
+                                Image(systemName: "star.fill")
+                                    .opacity(showFilledStar ? 1 : 0)
+                            }
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(StarTheme.amber)
+                            .scaleEffect(starScale)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: hover.hovering)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: starred)
+                            .frame(width: 14, height: 14)
+                        }
+                        Text(primaryTitle)
+                            .lineLimit(1)
+                    }
+                    .frame(height: 20)
+                    .padding(.horizontal, 4)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isStarring)
+                .onHover { hover.hovering = $0 }
+
+                Button(action: onOpenBrowser) {
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 16, height: 20)
+                }
+                .buttonStyle(.bordered)
+                .help(L("在浏览器中打开 GitHub 仓库"))
+                .accessibilityLabel(Text(L("在浏览器中打开 GitHub 仓库")))
+            }
+            .fixedSize()
+        }
+        .padding(.vertical, 4)
     }
 }
 

@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Upgraded the GitHub repository entry in Settings → About and the app menu to **Star on GitHub**, with one-click starring via local `gh` CLI (silently falling back to the default browser when unavailable) and a dedicated browser-open button.
+
 ## [0.3.1] - 2026-11-30
 
 - Fixed: monitoring now freezes cleanly during system sleep and restores on wake, and stops advancing the lock gate while the session is already confirmed locked.
