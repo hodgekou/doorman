@@ -1,6 +1,4 @@
 import AppKit
-import ObjectiveC
-import os
 
 /// 管理界面窗口的可见性与遮挡状态观察者：
 /// - 同一窗口重复注册不会累积观察者；
@@ -8,58 +6,19 @@ import os
 /// - 窗口释放（重建）或本对象销毁时自动移除通知观察者并回收记录。
 @MainActor
 final class InterfaceWindowTracker {
-    private struct TokenState: @unchecked Sendable {
-        var token: NSObjectProtocol?
-    }
-
-    private final class TokenBox: @unchecked Sendable {
-        private let center: NotificationCenter
-        private let state: OSAllocatedUnfairLock<TokenState>
-
-        init(center: NotificationCenter, token: NSObjectProtocol) {
-            self.center = center
-            self.state = OSAllocatedUnfairLock(initialState: TokenState(token: token))
-        }
-
-        func invalidate() {
-            let removed = state.withLock { current -> TokenState in
-                let existing = current
-                current.token = nil
-                return existing
-            }
-            if let token = removed.token {
-                center.removeObserver(token)
-            }
-        }
-
-        deinit {
-            invalidate()
-        }
-    }
-
     private final class Entry {
         weak var window: NSWindow?
-        let tokenBox: TokenBox
+        private let center: NotificationCenter
+        private let token: NSObjectProtocol
 
-        init(window: NSWindow, tokenBox: TokenBox) {
+        init(window: NSWindow, center: NotificationCenter, token: NSObjectProtocol) {
             self.window = window
-            self.tokenBox = tokenBox
+            self.center = center
+            self.token = token
         }
 
         deinit {
-            tokenBox.invalidate()
-        }
-    }
-
-    private final class DeallocHook {
-        private let onDealloc: @Sendable () -> Void
-
-        init(onDealloc: @escaping @Sendable () -> Void) {
-            self.onDealloc = onDealloc
-        }
-
-        deinit {
-            onDealloc()
+            center.removeObserver(token)
         }
     }
 
@@ -102,13 +61,7 @@ final class InterfaceWindowTracker {
         ) { _ in
             MainActor.assumeIsolated { onOcclusionChange() }
         }
-
-        let tokenBox = TokenBox(center: center, token: token)
-        let entry = Entry(window: window, tokenBox: tokenBox)
-        let hook = DeallocHook { tokenBox.invalidate() }
-        let key = Unmanaged.passUnretained(entry).toOpaque()
-        objc_setAssociatedObject(window, key, hook, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        entries[id] = entry
+        entries[id] = Entry(window: window, center: center, token: token)
     }
 
     func prune() {
