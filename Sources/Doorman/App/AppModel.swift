@@ -78,6 +78,7 @@ final class AppModel: ObservableObject {
         var secondsSinceLastInput: @MainActor () -> Double?
         var bluetoothPermission: @MainActor () -> PermissionStatus
         var accessibilityTrusted: @MainActor () -> Bool
+        var loginItemEnabled: @MainActor () -> Bool
         var saveSettings: @MainActor (AppSettings) -> Void
         var saveLog: @MainActor (LockLog) -> Void
         var notificationCenter: NotificationCenter
@@ -96,6 +97,7 @@ final class AppModel: ObservableObject {
                 secondsSinceLastInput: { IdleClock.secondsSinceLastInput() },
                 bluetoothPermission: { Scanner.permission },
                 accessibilityTrusted: { AXIsProcessTrusted() },
+                loginItemEnabled: { LoginItem.isEnabled },
                 saveSettings: { $0.save() },
                 saveLog: { logStore.save($0) },
                 notificationCenter: .default,
@@ -110,8 +112,8 @@ final class AppModel: ObservableObject {
             let normalized = settings.normalized()
             if normalized != settings {
                 isNormalizingSettings = true
+                defer { isNormalizingSettings = false }
                 settings = normalized
-                isNormalizingSettings = false
             }
             if settings != oldValue {
                 applySettings(old: oldValue)
@@ -188,13 +190,14 @@ final class AppModel: ObservableObject {
     private var isSleeping = false
     /// 防止 settings.didSet 写回归一化值时重入触发 applySettings
     private var isNormalizingSettings = false
+    /// 当前这次蓝牙不可用是否已向用户发过提示通知，与在场状态解耦。
+    private var notifiedBluetoothIssue: MonitorIssue?
     /// 截图模式下为 false：示例数据不写入用户设置
     private var persistenceEnabled = true
 
-    /// 供测试检验当前在场状态机的 epoch、窗口注册数量与 applySettings 执行次数。
+    /// 供测试检验当前在场状态机的 epoch 与窗口注册数量。
     var monitoringEpoch: Int { presenceMachine.epoch }
     var registeredInterfaceWindowCount: Int { windowTracker.registeredCount }
-    private(set) var applySettingsCount = 0
 
     convenience init() {
         let loaded = AppSettings.load()
@@ -228,7 +231,7 @@ final class AppModel: ObservableObject {
         let config = normalized.config
         let now = dependencies.now()
         settings = normalized
-        launchAtLogin = autoStart ? LoginItem.isEnabled : false
+        launchAtLogin = dependencies.loginItemEnabled()
         bluetoothPermission = dependencies.bluetoothPermission()
         presenceMachine = PresenceMachine(config: config, now: now)
         gate = LockGate(config: config)
@@ -240,9 +243,7 @@ final class AppModel: ObservableObject {
         if autoStart {
             start()
         } else {
-            scanner.mode = settings.samplingMode
-            scanner.bind(settings.boundDeviceID)
-            scanner.epoch = presenceMachine.epoch
+            configureScanner()
             publish()
         }
     }
@@ -405,9 +406,7 @@ final class AppModel: ObservableObject {
         }
         updater.start()
         notifier.requestAuthorization()
-        scanner.mode = settings.samplingMode
-        scanner.bind(settings.boundDeviceID)
-        scanner.epoch = presenceMachine.epoch
+        configureScanner()
         // 启动即创建 CBCentralManager：首次运行时系统会弹出蓝牙授权
         scanner.start()
 
@@ -427,13 +426,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func configureScanner() {
+        scanner.mode = settings.samplingMode
+        scanner.bind(settings.boundDeviceID)
+        scanner.epoch = presenceMachine.epoch
+    }
+
+    private var isTimedPauseExpired: Bool {
+        guard paused, let until = pausedUntil else { return false }
+        return dependencies.date() >= until
+    }
+
     // MARK: - 每秒一次
 
     func tick() {
         let now = dependencies.now()
         sessionObserver.poll()
 
-        if !isSleeping, paused, let until = pausedUntil, dependencies.date() >= until {
+        if !isSleeping, isTimedPauseExpired {
             resume()
         }
 
@@ -442,9 +452,12 @@ final class AppModel: ObservableObject {
             revokeActiveGateForLockedSession()
         }
 
-        // 暂停、会话切出或睡眠期间扫描已停，冻结在场检测与活动守卫，不能把「没有样本」当成失联。
+        // 暂停、会话切出或睡眠期间扫描已停，冻结在场检测与活动守卫，不能把「没有样本」当成失联；
+        // 蓝牙正在重置期间也不推进在场计时，避免短暂重置超时误报「唤醒后未找到设备」。
         if isMonitoringEnvironmentActive, settings.boundDeviceID != nil {
-            handle(presenceMachine.onTick(at: now))
+            if bluetooth != .resetting {
+                handle(presenceMachine.onTick(at: now))
+            }
             if !locked {
                 if gate.isEndedByUser, presenceMachine.isStablyNear(at: now) {
                     gate.onStableNear()
@@ -654,7 +667,6 @@ final class AppModel: ObservableObject {
         session = state
         if state == .locked {
             revokeActiveGateForLockedSession()
-            overlay.hide()
             publish()
             return
         }
@@ -707,7 +719,7 @@ final class AppModel: ObservableObject {
     /// 唤醒时解除睡眠冻结，并按当前暂停、会话和蓝牙状态重建监控，从新 epoch 开始。
     private func systemDidWake() {
         isSleeping = false
-        if paused, let until = pausedUntil, dependencies.date() >= until {
+        if isTimedPauseExpired {
             paused = false
             pausedUntil = nil
         }
@@ -717,11 +729,15 @@ final class AppModel: ObservableObject {
     }
 
     /// 唤醒、切回会话、恢复监控、重新绑定：
-    /// 始终作废旧 epoch；若已绑定设备且蓝牙持续不可用，则按当前蓝牙状态重建而不误入「重新采样中」，也不重复发通知。
+    /// 始终作废旧 epoch；若已绑定设备且蓝牙持续不可用，则按当前蓝牙状态重建而不误入「重新采样中」；
+    /// 仅当当前处于活跃监控环境且本次不可用尚未发过提示通知时补发一次，避免重复通知或漏通知。
     private func restartMonitoring() {
         let now = dependencies.now()
         if settings.boundDeviceID != nil, let issue = unavailableBluetoothIssue {
             presenceMachine.restartUnavailable(issue)
+            if isMonitoringEnvironmentActive, notifiedBluetoothIssue != issue {
+                notifyNotReady(issue)
+            }
         } else {
             presenceMachine.restart(at: now)
         }
@@ -738,6 +754,9 @@ final class AppModel: ObservableObject {
     private func bluetoothChanged(_ availability: BluetoothAvailability) {
         let previous = bluetooth
         bluetooth = availability
+        if unavailableBluetoothIssue == nil {
+            notifiedBluetoothIssue = nil
+        }
         // 暂停、切换会话或睡眠期间保留真实可用性，但抑制通知、日志和锁屏等策略副作用。
         guard isMonitoringEnvironmentActive else {
             publish()
@@ -796,7 +815,6 @@ final class AppModel: ObservableObject {
     // MARK: - 设置
 
     private func applySettings(old: AppSettings) {
-        applySettingsCount += 1
         if persistenceEnabled { dependencies.saveSettings(settings) }
         if settings.language != old.language {
             // 所有观察 AppModel 的视图会随 settings 变化重新渲染，文案即时切换
@@ -896,6 +914,9 @@ final class AppModel: ObservableObject {
     }
 
     private func notifyNotReady(_ issue: MonitorIssue) {
+        if issue != .notFoundAfterWake {
+            notifiedBluetoothIssue = issue
+        }
         let name = settings.boundDeviceName ?? L("随身设备")
         switch issue {
         case .bluetoothOff:
