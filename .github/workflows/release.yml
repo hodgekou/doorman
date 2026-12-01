@@ -64,10 +64,53 @@ jobs:
       - name: Make DMG
         run: scripts/make-dmg.sh
 
+      - name: Fetch published release feed metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist
+          gh api --paginate --slurp "repos/${REPO}/releases" > dist/.releases.json
+          prev_tag="$(python3 - <<'PY'
+          import json
+
+          with open("dist/.releases.json", encoding="utf-8") as f:
+              pages = json.load(f)
+          releases = [r for page in pages for r in (page if isinstance(page, list) else [page])]
+          published = [r for r in releases if not r.get("draft") and not r.get("prerelease")]
+
+          asset_urls = []
+          prev_tag = ""
+          for rel in published:
+              assets = rel.get("assets", [])
+              names = {a.get("name") for a in assets}
+              for asset in assets:
+                  url = asset.get("browser_download_url")
+                  if url:
+                      asset_urls.append(url)
+              if not prev_tag and "appcast.xml" in names and "Doorman.dmg" in names and rel.get("tag_name"):
+                  prev_tag = rel["tag_name"]
+
+          with open("dist/.published-asset-urls.txt", "w", encoding="utf-8") as f:
+              for url in sorted(set(asset_urls)):
+                  f.write(url + "\n")
+
+          print(prev_tag)
+          PY
+          )"
+          rm -f dist/.releases.json
+          if [ -n "$prev_tag" ]; then
+            gh release download "$prev_tag" --repo "$REPO" --pattern appcast.xml --output dist/.previous-appcast.xml
+          fi
+
       - name: Sign update and generate Sparkle feed
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-        run: scripts/make-appcast.sh
+          PUBLISHED_ASSET_URLS_FILE: dist/.published-asset-urls.txt
+          PREVIOUS_APPCAST: dist/.previous-appcast.xml
+        run: |
+          scripts/make-appcast.sh
+          rm -f dist/.published-asset-urls.txt dist/.previous-appcast.xml
 
       # 证明 Doorman.dmg 是这个仓库的这次工作流构建出来的。
       # 用户可用 gh attestation verify Doorman.dmg --repo hodgekou/doorman 验证。

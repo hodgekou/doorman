@@ -16,6 +16,7 @@ struct MenuPopover: View {
                     model.perform(issue.fix)
                 }
             }
+            updateBanner
             actions
             if let last = model.lastLockDescription {
                 Text(last)
@@ -42,7 +43,10 @@ struct MenuPopover: View {
             VStack(spacing: 0) {
                 MenuRow(L("设置…"), symbol: "gearshape", shortcut: "⌘,") { model.openSettings(model.settingsSection ?? .overview) }
                     .keyboardShortcut(",")
-                MenuRow(L("检查更新…"), symbol: "arrow.clockwise") { model.updater.checkNow() }
+                MenuRow(updateMenuTitle, symbol: updateMenuSymbol) {
+                    handleUpdateMenuAction()
+                }
+                .disabled(model.updater.status.isBusy)
                 MenuRow(L("关于 Doorman"), symbol: "info.circle") { model.openSettings(.about) }
                 MenuRow(
                     model.isStarringSelf ? L("正在点 Star…") : L("给 Doorman 点个 Star"),
@@ -144,6 +148,229 @@ struct MenuPopover: View {
                 .fixedSize()
                 .disabled(model.settings.boundDeviceID == nil)
             }
+        }
+    }
+
+    private var updateMenuTitle: String {
+        switch model.updater.status {
+        case .checking:
+            return L("正在检查更新…")
+        case .preparing(let target, _, _, .cacheExpiredNewerVersion):
+            return L("正在后台准备新版 %@…", target.displayVersion)
+        case .preparing(let target, _, _, _):
+            return L("正在准备 Doorman %@…", target.displayVersion)
+        case .verifyingBeforeInstall:
+            return L("正在复查最新版本…")
+        case .installing:
+            return L("正在安装更新…")
+        case .readyToInstall(let target, _):
+            return L("安装 Doorman %@ 并重启", target.displayVersion)
+        case .updateAvailable(let target, _):
+            return L("下载 Doorman %@…", target.displayVersion)
+        case .idle, .upToDate, .failed:
+            return L("检查更新…")
+        }
+    }
+
+    private var updateMenuSymbol: String {
+        switch model.updater.status {
+        case .readyToInstall:
+            return "arrow.down.circle.fill"
+        case .updateAvailable:
+            return "arrow.down.circle"
+        default:
+            return "arrow.clockwise"
+        }
+    }
+
+    private func handleUpdateMenuAction() {
+        switch model.updater.status {
+        case .readyToInstall:
+            model.updater.confirmInstallAndRestart()
+        case .updateAvailable:
+            model.updater.downloadAvailableUpdate()
+        default:
+            model.updater.checkNow()
+        }
+    }
+
+    @ViewBuilder
+    private var updateBanner: some View {
+        switch model.updater.status {
+        case .readyToInstall(let target, let notice):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: notice == nil ? "arrow.down.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(notice == nil ? Tone.info.color : Tone.warn.color)
+                    Text(L("Doorman %@ 已准备好", target.displayVersion))
+                        .font(AppFont.callout.weight(.semibold))
+                    Spacer()
+                }
+                Text(readyDetail(for: notice))
+                    .font(AppFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(L("安装并重启")) {
+                        model.updater.confirmInstallAndRestart()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    Button(L("跳过此版本")) {
+                        model.updater.skipCurrentUpdate()
+                    }
+                    .controlSize(.small)
+                    Spacer()
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill((notice == nil ? Tone.info.color : Tone.warn.color).opacity(0.12))
+            )
+
+        case .updateAvailable(let target, let notice):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle")
+                        .foregroundStyle(Tone.info.color)
+                    Text(L("发现新版本 Doorman %@", target.displayVersion))
+                        .font(AppFont.callout.weight(.semibold))
+                    Spacer()
+                }
+                Text(availableDetail(for: notice))
+                    .font(AppFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(L("下载更新")) {
+                        model.updater.downloadAvailableUpdate()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    Button(L("跳过此版本")) {
+                        model.updater.skipCurrentUpdate()
+                    }
+                    .controlSize(.small)
+                    Spacer()
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Tone.info.color.opacity(0.12))
+            )
+
+        case .preparing(let target, let progress, let userInitiated, let reason)
+        where userInitiated || reason == .cacheExpiredNewerVersion || reason == .cacheRecovery:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(preparingTitle(target: target, reason: reason))
+                    .font(AppFont.caption.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Tone.info.color.opacity(0.1))
+            )
+
+        case .verifyingBeforeInstall(let target):
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                Text(L("正在安装前复查 Doorman %@ 是否为最新版本…", target.displayVersion))
+                    .font(AppFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Tone.info.color.opacity(0.1))
+            )
+
+        case .installing(let target, let progress):
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("正在安装 Doorman %@ 并准备重启…", target.displayVersion))
+                    .font(AppFont.caption.weight(.medium))
+                if let progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Tone.info.color.opacity(0.1))
+            )
+
+        case .upToDate:
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Tone.good.color)
+                Text(L("已是最新版本"))
+                    .font(AppFont.caption)
+                Spacer()
+                Button(L("知道了")) { model.updater.clearTransientNotice() }
+                    .controlSize(.small)
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Tone.good.color.opacity(0.12))
+            )
+
+        case .failed(let message):
+            IssueBanner(message: message, actionTitle: L("重试"), tone: .warn) {
+                model.updater.checkNow()
+            }
+
+        case .idle, .checking, .preparing:
+            EmptyView()
+        }
+    }
+
+    private func readyDetail(for notice: UpdateReadyNotice?) -> String {
+        switch notice {
+        case nil:
+            return L("已在后台下载并完成签名校验，确认后安装并重启。")
+        case .offlineRetryLater:
+            return L("当前处于离线状态，无法在安装前复查最新版本。已保留本地缓存，请联网后稍后重试。")
+        case .recheckFailedRetryLater(let detail):
+            return L("安装前复查失败，已保留本地缓存，请稍后重试（%@）。", detail)
+        case .installFailed(let detail):
+            return L("安装未完成，已保留本地缓存，可稍后重试（%@）。", detail)
+        }
+    }
+
+    private func availableDetail(for notice: UpdateAvailableNotice?) -> String {
+        switch notice {
+        case nil:
+            return L("点击下载并校验完整安装包，确认后再安装并重启。")
+        case .downloadFailed(let detail):
+            return L("上次下载未完成（%@），可重新下载。", detail)
+        case .verificationFailed(let detail):
+            return detail
+        }
+    }
+
+    private func preparingTitle(target: UpdateTarget, reason: UpdatePrepareReason) -> String {
+        switch reason {
+        case .cacheExpiredNewerVersion:
+            return L("检测到更新的 Doorman %@，正在后台准备新版…", target.displayVersion)
+        case .cacheRecovery:
+            return L("本地缓存需要重建，正在重新下载 Doorman %@…", target.displayVersion)
+        case .initial:
+            return L("正在下载并校验 Doorman %@…", target.displayVersion)
         }
     }
 }

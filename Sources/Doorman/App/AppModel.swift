@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import DoormanCore
 
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
@@ -86,6 +87,7 @@ final class AppModel: ObservableObject {
         var starRepository: @Sendable () async -> Bool = { await GitHubStarrer.starCurrentRepository() }
         var openExternalURL: @MainActor (String) -> Void = { ExternalLink.open($0) }
         var starNoticeDuration: Duration? = .seconds(5)
+        var makeUpdater: @MainActor () -> AppUpdater = { AppUpdater() }
 
         static func live(logStore: LogStore) -> Dependencies {
             Dependencies(
@@ -107,7 +109,8 @@ final class AppModel: ObservableObject {
                 isWindowVisible: { $0.isVisible && $0.occlusionState.contains(.visible) },
                 starRepository: { await GitHubStarrer.starCurrentRepository() },
                 openExternalURL: { ExternalLink.open($0) },
-                starNoticeDuration: .seconds(5)
+                starNoticeDuration: .seconds(5),
+                makeUpdater: { AppUpdater() }
             )
         }
     }
@@ -184,7 +187,8 @@ final class AppModel: ObservableObject {
     private var gate: LockGate
     private var tracker: LockAttemptTracker
     private var lockMethod: any LockMethod
-    let updater = AppUpdater()
+    let updater: AppUpdater
+    private var updaterCancellable: AnyCancellable?
     private let scanner: any ScannerControlling
     private let sessionObserver: any SessionObserving
     private let overlay: any WarningPresenting
@@ -233,6 +237,7 @@ final class AppModel: ObservableObject {
         self.sessionObserver = dependencies.sessionObserver
         self.overlay = dependencies.overlay
         self.notifier = dependencies.notifier
+        self.updater = dependencies.makeUpdater()
         self.windowTracker = InterfaceWindowTracker(
             center: dependencies.notificationCenter,
             isVisible: dependencies.isWindowVisible
@@ -467,6 +472,23 @@ final class AppModel: ObservableObject {
         sessionObserver.onDidWake = { [weak self] in self?.systemDidWake() }
         sessionObserver.onSessionResignActive = { [weak self] in self?.sessionResignActive() }
         sessionObserver.onSessionBecomeActive = { [weak self] in self?.sessionBecomeActive() }
+        updaterCancellable = updater.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
+        updater.onUpdateReadyToPrompt = { [weak self] target in
+            self?.notifier.post(
+                id: "update-ready",
+                title: L("Doorman %@ 已准备好安装", target.displayVersion),
+                body: L("已在后台下载并校验完成。打开 Doorman 菜单确认后即可安装并重启。")
+            )
+        }
+        updater.onUpdateAvailableToPrompt = { [weak self] target in
+            self?.notifier.post(
+                id: "update-available",
+                title: L("发现 Doorman %@ 新版本", target.displayVersion),
+                body: L("打开 Doorman 菜单或设置即可下载并确认安装。")
+            )
+        }
     }
 
     private func start() {

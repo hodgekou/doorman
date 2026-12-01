@@ -117,16 +117,38 @@ run_privileged() {
   fi
 }
 
+is_app_running() {
+  pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1
+}
+
+wait_for_app_exit() {
+  local attempts="$1"
+  local i=0
+  while is_app_running && [ "$i" -lt "$attempts" ]; do
+    sleep 0.5
+    i=$((i + 1))
+  done
+  ! is_app_running
+}
+
 quit_running_app() {
-  if pgrep -x Doorman >/dev/null 2>&1; then
-    say "Quitting the running Doorman…"
-    osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
-    local i=0
-    while pgrep -x Doorman >/dev/null 2>&1 && [ $i -lt 10 ]; do
-      sleep 0.5; i=$((i + 1))
-    done
-    pkill -x Doorman >/dev/null 2>&1 || true
+  if ! is_app_running; then
+    return 0
   fi
+  say "Quitting the running Doorman…"
+  osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  if wait_for_app_exit 10; then
+    return 0
+  fi
+  pkill -TERM -u "$(id -u)" -x Doorman >/dev/null 2>&1 || true
+  if wait_for_app_exit 6; then
+    return 0
+  fi
+  pkill -KILL -u "$(id -u)" -x Doorman >/dev/null 2>&1 || true
+  if wait_for_app_exit 4; then
+    return 0
+  fi
+  die "Couldn't quit the running Doorman process. Please quit Doorman manually and try again."
 }
 
 ensure_replaceable() {
@@ -157,9 +179,10 @@ uninstall() {
     warn "$DEST wasn't found, so there was no app to remove."
   fi
   if [ "$PURGE" -eq 1 ]; then
-    say "Removing settings and lock history"
+    say "Removing settings, caches, and lock history"
     defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
     rm -rf "$HOME/Library/Application Support/Doorman"
+    rm -rf "$HOME/Library/Caches/$BUNDLE_ID"
   fi
   if [ "$removed" -eq 1 ]; then
     say "Doorman has been uninstalled."
@@ -222,6 +245,7 @@ install() {
   fi
   run_privileged mv "$STAGE/Doorman.app" "$DEST"
   run_privileged rm -rf "$STAGE/previous.app"
+  rm -rf "$HOME/Library/Caches/$BUNDLE_ID/PreparedUpdates"
 
   hdiutil detach "$MOUNT" -quiet >/dev/null 2>&1 || true
   MOUNT=""
