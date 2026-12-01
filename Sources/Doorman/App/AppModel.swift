@@ -83,6 +83,9 @@ final class AppModel: ObservableObject {
         var saveLog: @MainActor (LockLog) -> Void
         var notificationCenter: NotificationCenter
         var isWindowVisible: @MainActor (NSWindow) -> Bool
+        var starRepository: @Sendable () async -> Bool = { await GitHubStarrer.starCurrentRepository() }
+        var openExternalURL: @MainActor (String) -> Void = { ExternalLink.open($0) }
+        var starNoticeDuration: Duration? = .seconds(5)
 
         static func live(logStore: LogStore) -> Dependencies {
             Dependencies(
@@ -101,7 +104,10 @@ final class AppModel: ObservableObject {
                 saveSettings: { $0.save() },
                 saveLog: { logStore.save($0) },
                 notificationCenter: .default,
-                isWindowVisible: { $0.isVisible && $0.occlusionState.contains(.visible) }
+                isWindowVisible: { $0.isVisible && $0.occlusionState.contains(.visible) },
+                starRepository: { await GitHubStarrer.starCurrentRepository() },
+                openExternalURL: { ExternalLink.open($0) },
+                starNoticeDuration: .seconds(5)
             )
         }
     }
@@ -157,6 +163,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var bluetoothPermission: PermissionStatus = .notDetermined
     @Published private(set) var notificationPermission: PermissionStatus = .notDetermined
     @Published private(set) var accessibilityPermission: PermissionStatus = .notNeeded
+    @Published private(set) var isStarringSelf = false
+    @Published private(set) var starSuccessNoticeVisible = false
+
+    var starredSelf: Bool { settings.starredSelf }
 
     private var pendingRaw: Int?
     private var signalSegment = 0
@@ -180,6 +190,7 @@ final class AppModel: ObservableObject {
     private let overlay: any WarningPresenting
     private let notifier: any Notifying
     private var timer: Timer?
+    private var starNoticeTask: Task<Void, Never>?
     private var departureAt: Instant?
     private var lastObservedLockAt: Date?
     private var discoveryClients = 0
@@ -331,6 +342,71 @@ final class AppModel: ObservableObject {
 
     func requestAccessibility() {
         ShortcutLock.requestPermission()
+    }
+
+    // MARK: - GitHub Star
+
+    /// 始终用系统默认浏览器打开当前项目仓库页。
+    func openRepositoryInBrowser() {
+        dependencies.openExternalURL(Product.current.repository)
+    }
+
+    /// 触发「给 Doorman 点个 Star」流程：
+    /// - 已标记 `starredSelf`：直接用默认浏览器打开仓库页。
+    /// - 未标记：优先尝试 `gh` 一键 Star；成功持久化 `starredSelf = true` 并给出温和感谢提示，
+    ///   任意不可用情况静默降级到默认浏览器，不弹报错。
+    func starOnGitHub(notifyOnSuccess: Bool = false) {
+        if settings.starredSelf {
+            openRepositoryInBrowser()
+            return
+        }
+        guard !isStarringSelf else { return }
+        isStarringSelf = true
+        Task { @MainActor [weak self] in
+            await self?.completeStarOnGitHub(notifyOnSuccess: notifyOnSuccess)
+        }
+    }
+
+    @discardableResult
+    func performStarOnGitHub(notifyOnSuccess: Bool = false) async -> Bool {
+        if settings.starredSelf {
+            openRepositoryInBrowser()
+            return false
+        }
+        guard !isStarringSelf else { return false }
+        isStarringSelf = true
+        return await completeStarOnGitHub(notifyOnSuccess: notifyOnSuccess)
+    }
+
+    @discardableResult
+    private func completeStarOnGitHub(notifyOnSuccess: Bool) async -> Bool {
+        let succeeded = await dependencies.starRepository()
+        isStarringSelf = false
+        if succeeded {
+            settings.starredSelf = true
+            showStarSuccessNotice()
+            if notifyOnSuccess {
+                notifier.post(
+                    id: "star-success",
+                    title: Product.current.name,
+                    body: L("感谢支持！已为 Doorman 点亮 Star")
+                )
+            }
+            return true
+        }
+        openRepositoryInBrowser()
+        return false
+    }
+
+    private func showStarSuccessNotice() {
+        starNoticeTask?.cancel()
+        starSuccessNoticeVisible = true
+        guard let duration = dependencies.starNoticeDuration else { return }
+        starNoticeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: duration)
+            guard !Task.isCancelled else { return }
+            self?.starSuccessNoticeVisible = false
+        }
     }
 
     // MARK: - 权限

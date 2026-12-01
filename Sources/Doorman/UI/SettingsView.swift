@@ -584,7 +584,6 @@ private struct DiagnosticsPane: View {
 // MARK: - 关于
 
 private struct AboutPane: View {
-    /// 不读取具体状态，只为了切换界面语言后跟着重新渲染。
     @ObservedObject var model: AppModel
 
     var body: some View {
@@ -603,11 +602,12 @@ private struct AboutPane: View {
                     }
                 }
                 .padding(.vertical, 4)
-                LinkRow(
-                    symbol: "chevron.left.forwardslash.chevron.right",
-                    title: L("GitHub 仓库"),
-                    detail: ExternalLink.display(Product.current.repository),
-                    address: Product.current.repository
+                SupportStarRow(
+                    starred: model.starredSelf,
+                    isStarring: model.isStarringSelf,
+                    showSuccessNotice: model.starSuccessNoticeVisible,
+                    onStar: { model.starOnGitHub() },
+                    onOpenBrowser: { model.openRepositoryInBrowser() }
                 )
             } footer: {
                 FooterText(L("Doorman 是开源软件，以 GPL-3.0 许可证发布。"))

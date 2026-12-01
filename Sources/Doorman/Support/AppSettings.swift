@@ -130,6 +130,7 @@ struct AppSettings: Codable, Equatable {
     var sensorPolicy: SensorPolicy = .remindOnly
     var lockMethod: LockMethodKind = .privateSAC
     var autoLockEnabled = true
+    var starredSelf = false
 
     static let presentRange = -75 ... -40
     static let leaveRange = -95 ... -60
@@ -173,6 +174,7 @@ struct AppSettings: Codable, Equatable {
         sensorPolicy = value(.sensorPolicy, d.sensorPolicy)
         lockMethod = guarded(.lockMethod, missing: d.lockMethod, unreadable: .reminderOnly)
         autoLockEnabled = guarded(.autoLockEnabled, missing: d.autoLockEnabled, unreadable: false)
+        starredSelf = value(.starredSelf, d.starredSelf)
     }
 
     /// 把越界值夹回合法范围，并保证在场阈值 ≥ 离开阈值（保留滞回区间）。

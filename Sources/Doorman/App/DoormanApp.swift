@@ -11,5 +11,13 @@ struct DoormanApp: App {
             Image(systemName: model.summary.menuSymbol)
         }
         .menuBarExtraStyle(.window)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button(L("给 Doorman 点个 Star")) {
+                    model.starOnGitHub(notifyOnSuccess: true)
+                }
+                .disabled(model.isStarringSelf)
+            }
+        }
     }
 }
