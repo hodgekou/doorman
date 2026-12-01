@@ -433,6 +433,23 @@ private struct PermissionsPane: View {
                             model.updater.automaticChecks = $0; model.objectWillChange.send()
                         }
                     ))
+                Toggle(
+                    isOn: Binding(
+                        get: { model.updater.automaticallyPredownloads },
+                        set: {
+                            model.updater.automaticallyPredownloads = $0; model.objectWillChange.send()
+                        }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("后台自动预下载更新"))
+                        Text(L("仅在后台下载并校验完整更新包，确认后才会安装并重启"))
+                            .font(AppFont.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(!model.updater.automaticChecks)
+                updateStatusRow
                 Toggle(isOn: $model.launchAtLogin) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("登录时自动启动"))
@@ -442,7 +459,7 @@ private struct PermissionsPane: View {
                     }
                 }
             } header: {
-                Text(L("启动"))
+                Text(L("启动与更新"))
             }
 
             Section {
@@ -465,6 +482,91 @@ private struct PermissionsPane: View {
         .formStyle(.grouped)
         // 不在视图更新过程中同步修改状态，推迟到下一轮主循环
         .onAppear { Task { @MainActor in model.refreshPermissions() } }
+    }
+
+    @ViewBuilder
+    private var updateStatusRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(updateStatusTitle)
+                    .font(AppFont.body.weight(.medium))
+                Text(updateStatusDetail)
+                    .font(AppFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            switch model.updater.status {
+            case .readyToInstall:
+                Button(L("跳过此版本")) { model.updater.skipCurrentUpdate() }
+                    .controlSize(.small)
+                Button(L("安装并重启")) { model.updater.confirmInstallAndRestart() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            case .updateAvailable:
+                Button(L("下载更新")) { model.updater.downloadAvailableUpdate() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            case .checking, .preparing, .verifyingBeforeInstall, .installing:
+                ProgressView()
+                    .controlSize(.small)
+            case .idle, .upToDate, .failed:
+                Button(L("立即检查更新")) { model.updater.checkNow() }
+                    .controlSize(.small)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var updateStatusTitle: String {
+        switch model.updater.status {
+        case .readyToInstall(let target, _):
+            return L("Doorman %@ 已准备好", target.displayVersion)
+        case .updateAvailable(let target, _):
+            return L("发现新版本 Doorman %@", target.displayVersion)
+        case .checking:
+            return L("正在检查更新…")
+        case .preparing(let target, _, _, .cacheExpiredNewerVersion):
+            return L("正在后台准备新版 %@…", target.displayVersion)
+        case .preparing(let target, _, _, _):
+            return L("正在下载并校验 Doorman %@…", target.displayVersion)
+        case .verifyingBeforeInstall:
+            return L("正在复查最新版本…")
+        case .installing:
+            return L("正在安装更新…")
+        case .upToDate:
+            return L("已是最新版本")
+        case .failed:
+            return L("检查更新未完成")
+        case .idle:
+            return L("软件更新")
+        }
+    }
+
+    private var updateStatusDetail: String {
+        switch model.updater.status {
+        case .readyToInstall(_, nil):
+            return L("已在后台下载并完成签名校验，确认后安装并重启。")
+        case .readyToInstall(_, .offlineRetryLater):
+            return L("当前处于离线状态，无法在安装前复查最新版本。已保留本地缓存，请联网后稍后重试。")
+        case .readyToInstall(_, .recheckFailedRetryLater(let detail)):
+            return L("安装前复查失败，已保留本地缓存，请稍后重试（%@）。", detail)
+        case .readyToInstall(_, .installFailed(let detail)):
+            return L("安装未完成，已保留本地缓存，可稍后重试（%@）。", detail)
+        case .updateAvailable(_, nil):
+            return L("点击下载并校验完整安装包，确认后再安装并重启。")
+        case .updateAvailable(_, .downloadFailed(let detail)):
+            return L("上次下载未完成（%@），可重新下载。", detail)
+        case .updateAvailable(_, .verificationFailed(let detail)):
+            return detail
+        case .failed(let message):
+            return message
+        default:
+            if let last = model.updater.lastCheckDate {
+                return L("上次检查：%@", L10n.relative(last))
+            }
+            return L("安装前会先复查最新版本，确认后再退出并重启。")
+        }
     }
 }
 

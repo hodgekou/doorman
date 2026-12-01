@@ -17,11 +17,36 @@ if [ -e "$DEST" ]; then
   fi
 fi
 
-# 退出正在运行的 Doorman（包括从 dist/ 启动的）
-pkill -x Doorman 2>/dev/null || true
+# 退出正在运行的 Doorman（包括从 dist/ 启动的），确认旧进程已退出再替换与拉起
+if pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1; then
+  osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  if pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1; then
+    pkill -TERM -u "$(id -u)" -x Doorman 2>/dev/null || true
+    for _ in 1 2 3 4 5 6; do
+      pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1 || break
+      sleep 0.5
+    done
+  fi
+  if pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1; then
+    pkill -KILL -u "$(id -u)" -x Doorman 2>/dev/null || true
+    for _ in 1 2 3 4; do
+      pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1 || break
+      sleep 0.5
+    done
+  fi
+  if pgrep -u "$(id -u)" -x Doorman >/dev/null 2>&1; then
+    echo "无法退出正在运行的 Doorman，请先手动退出后重试。" >&2
+    exit 1
+  fi
+fi
 
 rm -rf "$DEST"
 cp -R "$ROOT/dist/Doorman.app" "$DEST"
+rm -rf "$HOME/Library/Caches/$BUNDLE_ID/PreparedUpdates"
 # 让 Finder / 启动台刷新图标
 touch "$DEST"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" >/dev/null 2>&1 || true
