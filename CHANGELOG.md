@@ -5,7 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-01
+
 - Upgraded the GitHub repository entry in Settings → About and the app menu to **Star on GitHub**, with one-click starring via local `gh` CLI (silently falling back to the default browser when unavailable) and a dedicated browser-open button.
+- Fixed: notify once when monitoring resumes or returns to an active session if Bluetooth became unavailable while paused, sleeping, or switched out, without retroactive locking or duplicate alerts.
+- Fixed: freeze presence resampling while Bluetooth is resetting so long resets do not false-report the device as missing, and restart sampling cleanly once Bluetooth powers back on.
+- Simplified window occlusion tracking, `AppModel` dependency injection, and the monitoring regression test suite.
 
 ## [0.3.1] - 2026-11-30
 
