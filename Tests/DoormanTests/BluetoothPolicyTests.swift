@@ -39,6 +39,34 @@ struct BluetoothPolicyFixTests {
         #expect(h.notifier.count(id: "not-ready") == 1)
     }
 
+    @Test("手动暂停期间关蓝牙后经历睡眠唤醒：唤醒时仍无通知，恢复后补发一次，再次暂停恢复不重复")
+    func wakeWhilePausedDoesNotSuppressResumeBluetoothAlert() {
+        let h = TestHarness { $0.sensorPolicy = .lock }
+        h.bringNear()
+
+        h.model.pause(minutes: nil)
+        h.scanner.emitAvailability(.poweredOff)
+        h.session.triggerWillSleep()
+        h.session.triggerDidWake()
+
+        // 唤醒时仍处于手动暂停：记录不可用状态，但不发通知、不补锁
+        #expect(h.model.paused)
+        #expect(h.model.presence == .unavailable(.bluetoothOff))
+        #expect(h.notifier.posted.isEmpty)
+        #expect(h.model.autoLockCalls == 0)
+
+        // 恢复后补发一次提示通知，不补锁
+        h.model.resume()
+        #expect(h.model.presence == .unavailable(.bluetoothOff))
+        #expect(h.notifier.count(id: "not-ready") == 1)
+        #expect(h.model.autoLockCalls == 0)
+
+        // 再次暂停再恢复不重复通知
+        h.model.pause(minutes: nil)
+        h.model.resume()
+        #expect(h.notifier.count(id: "not-ready") == 1)
+    }
+
     @Test("切出会话期间关蓝牙无副作用，切回后不补锁")
     func bluetoothOffWhileSessionInactiveDoesNotNotifyOrLock() {
         let h = TestHarness { $0.sensorPolicy = .lock }
