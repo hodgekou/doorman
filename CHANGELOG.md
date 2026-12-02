@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Doorman is now built for Apple silicon only. Doorman 0.3.3 is the last version for Intel Macs: they keep running it and are no longer offered updates, and the install command installs 0.3.3 on them.
+
 ## [0.3.3] - 2026-12-01
 
 - Updates now download in the background: Doorman checks for the newest compatible version, downloads and verifies the full update ahead of time, and only installs and restarts after you confirm. Bluetooth monitoring and auto-lock keep running the whole time.

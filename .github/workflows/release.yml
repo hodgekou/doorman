@@ -1,6 +1,7 @@
 name: Release
 
-# 推送 v*.*.* 标签时：测试 → 构建 Universal（arm64 + x86_64）App → 打 DMG → 发布 GitHub Release。
+# 推送 v*.*.* 标签时：测试 → 构建 Apple 芯片（arm64）App → 打 DMG → 发布 GitHub Release。
+# 0.3.3 是最后一个 Universal（arm64 + x86_64）版本；之后的 appcast 条目带 arm64 硬件要求，Intel Mac 停在 0.3.3。
 # 发布的文件名固定为 Doorman.dmg / Doorman.dmg.sha256，
 # 这样 releases/latest/download/Doorman.dmg 永远指向最新版本，install.sh 也依赖这一点。
 on:
@@ -44,18 +45,18 @@ jobs:
       - name: Check translations
         run: scripts/check-l10n.sh
 
-      - name: Build universal app
+      - name: Build app (Apple silicon)
         env:
-          UNIVERSAL: "1"
+          ARCH: arm64
           VERSION: ${{ github.ref_name }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: scripts/build-app.sh release
 
       - name: Verify app
         run: |
-          lipo -archs dist/Doorman.app/Contents/MacOS/Doorman
-          lipo -archs dist/Doorman.app/Contents/MacOS/Doorman | grep -q arm64
-          lipo -archs dist/Doorman.app/Contents/MacOS/Doorman | grep -q x86_64
+          archs="$(lipo -archs dist/Doorman.app/Contents/MacOS/Doorman)"
+          echo "Architectures: $archs"
+          [ "$archs" = "arm64" ] || { echo "::error::expected an arm64-only app, got: $archs"; exit 1; }
           codesign --verify --strict --verbose=2 dist/Doorman.app
 
       - name: Launch smoke test
@@ -106,6 +107,8 @@ jobs:
       - name: Sign update and generate Sparkle feed
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          # 新条目只给 Apple 芯片；合并时保留的 0.3.3 等旧 Universal 条目仍留给 Intel Mac
+          HARDWARE_REQUIREMENTS: arm64
           PUBLISHED_ASSET_URLS_FILE: dist/.published-asset-urls.txt
           PREVIOUS_APPCAST: dist/.previous-appcast.xml
         run: |
