@@ -39,7 +39,7 @@ Doorman は macOS のメニューバーに常駐する小さなアプリです�
 
 ## 動作環境
 
-- macOS 13 以降
+- macOS 13 以降を搭載した Apple シリコンの Mac。Intel Mac で使える最後のバージョンは Doorman 0.3.3 です。Intel Mac で下のインストールコマンドを実行すると、このバージョンがインストールされます。
 - Apple Watch または iPhone（Mac と同じ Apple ID でサインインしているのが理想）
 
 ## インストール

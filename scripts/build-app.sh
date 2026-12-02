@@ -3,7 +3,8 @@
 # 用法：scripts/build-app.sh [debug|release]   默认 release
 #
 # 可选环境变量：
-#   UNIVERSAL=1        同时编译 arm64 和 x86_64（发布用）
+#   ARCH=arm64         只编译这一个架构（发布用；0.3.3 之后只发 Apple 芯片版）
+#   UNIVERSAL=1        同时编译 arm64 和 x86_64（优先于 ARCH）
 #   VERSION=v1.2.3     写入 CFBundleShortVersionString（发布用，可带 v 前缀）
 #   BUILD_NUMBER=42    写入 CFBundleVersion
 set -euo pipefail
@@ -29,6 +30,11 @@ fi
 ARCH_FLAGS=()
 if [ "${UNIVERSAL:-0}" = "1" ]; then
   ARCH_FLAGS=(--arch arm64 --arch x86_64)
+elif [ -n "${ARCH:-}" ]; then
+  case "$ARCH" in
+    arm64|x86_64) ARCH_FLAGS=(--arch "$ARCH") ;;
+    *) echo "ARCH 应为 arm64 或 x86_64，实际：$ARCH" >&2; exit 2 ;;
+  esac
 fi
 
 cd "$ROOT"

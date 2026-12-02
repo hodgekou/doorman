@@ -39,7 +39,7 @@ Doorman 是一个 macOS 菜单栏小工具。它通过你随身带的 Apple Watc
 
 ## 系统要求
 
-- macOS 13 或更新版本
+- macOS 13 或更新版本，且为 Apple 芯片的 Mac。Intel Mac 最后支持的版本是 Doorman 0.3.3，在 Intel Mac 上运行下面的安装命令会自动安装这个版本。
 - Apple Watch 或 iPhone（建议与 Mac 登录同一个 Apple ID）
 
 ## 安装

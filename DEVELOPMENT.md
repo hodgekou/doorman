@@ -32,7 +32,8 @@ pre-commit install
 
 ## CI
 
-- `.github/workflows/ci.yml`：`lint`（`scripts/lint.sh`）和 `build-and-test`（单测、Universal 构建、启动冒烟测试、打 DMG）两个任务，推送到 `main` 和每个 PR 都会跑。
+- `.github/workflows/ci.yml`：`lint`（`scripts/lint.sh`）和 `build-and-test`（单测、Apple 芯片 arm64 构建、启动冒烟测试、打 DMG）两个任务，推送到 `main` 和每个 PR 都会跑；两者都是 `main` 的必需检查，改名前先改分支保护。
+- `.github/workflows/rerun-starved.yml`：GitHub 托管的 macOS arm64 runner 有时容量不足，任务排约 15 分钟拿不到 runner 就会被取消（注释为 "The job was not acquired by Runner of type hosted"）。CI 或 Release 只因为这个失败时，自动重跑失败的任务，最多 3 次；真失败或因其他原因取消的不动。
 - `.github/workflows/release.yml`：推送 `v*.*.*` 标签时发布，见下一节。
 - 工作流里的 Action 按提交 SHA 固定，`.github/dependabot.yml` 每周检查 Action 和 Sparkle 的更新。
 - 依赖只用 `Package.resolved` 锁定的版本（`swift package resolve --force-resolved-versions`）。
@@ -49,7 +50,7 @@ pre-commit install
    git push origin v0.2.0
    ```
 
-3. 工作流会跑测试和翻译检查，构建 Universal（arm64 + x86_64）App，写入版本号，打 DMG 和 SHA-256，生成构建来源证明，然后发布 Release。
+3. 工作流会跑测试和翻译检查，构建 Apple 芯片（arm64）App，写入版本号，打 DMG 和 SHA-256，生成构建来源证明，然后发布 Release。appcast 新条目带 `<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>`，合并时保留的旧条目里 0.3.3 是最后一个 Universal 版本，Intel Mac 会停在它上面；`install.sh` 在 Intel Mac 上也会装 0.3.3（`LAST_INTEL_VERSION`）。
 
 发布后可以验证 DMG 确实出自本仓库的这次构建：
 

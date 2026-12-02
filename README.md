@@ -39,7 +39,7 @@ Doorman is a small macOS menu bar app. It uses the Apple Watch or iPhone you car
 
 ## Requirements
 
-- macOS 13 or later
+- macOS 13 or later on a Mac with Apple silicon. Doorman 0.3.3 is the last version for Intel Macs; the install command below installs it there.
 - An Apple Watch or iPhone (ideally signed in to the same Apple ID as your Mac)
 
 ## Install

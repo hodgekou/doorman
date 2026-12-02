@@ -7,6 +7,9 @@
 #   Install a specific version:
 #     curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | bash -s -- --version v0.1.0
 #
+#   Releases after v0.3.3 run on Apple silicon only. On an Intel Mac the installer installs
+#   v0.3.3, the last version for Intel Macs, and refuses newer versions.
+#
 #   Uninstall (add --purge to also remove settings and history):
 #     curl -fsSL https://raw.githubusercontent.com/hodgekou/doorman/main/install.sh | bash -s -- --uninstall
 #
@@ -20,6 +23,9 @@ REPO="hodgekou/doorman"
 BUNDLE_ID="dev.doorman.Doorman"
 DEST="/Applications/Doorman.app"
 MIN_MACOS_MAJOR=13
+# The last release with a universal (Apple silicon and Intel) app. Later releases are built
+# for Apple silicon only, and their update feed entries require arm64.
+LAST_INTEL_VERSION="v0.3.3"
 
 VERSION=""
 UNINSTALL=0
@@ -102,6 +108,36 @@ check_system() {
   local major
   major="$(sw_vers -productVersion | cut -d. -f1)"
   [ "$major" -ge "$MIN_MACOS_MAJOR" ] 2>/dev/null || die "Doorman needs macOS $MIN_MACOS_MAJOR or later (this Mac: $(sw_vers -productVersion))."
+}
+
+# hw.optional.arm64 is 1 on Apple silicon, also when this shell runs under Rosetta
+# (where `uname -m` says x86_64).
+apple_silicon() {
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]
+}
+
+# version_gt v1.2.3 v1.2.0: true when the first version is newer than the second.
+version_gt() {
+  local -a a b
+  local i
+  IFS=. read -r -a a <<<"${1#v}"
+  IFS=. read -r -a b <<<"${2#v}"
+  for i in 0 1 2; do
+    [ "${a[$i]}" -gt "${b[$i]}" ] && return 0
+    [ "${a[$i]}" -lt "${b[$i]}" ] && return 1
+  done
+  return 1
+}
+
+# Intel Macs get LAST_INTEL_VERSION unless they asked for an older version.
+choose_version_for_intel() {
+  apple_silicon && return 0
+  if [ -z "$VERSION" ]; then
+    warn "Doorman versions after $LAST_INTEL_VERSION need a Mac with Apple silicon. Installing $LAST_INTEL_VERSION, the last version for Intel Macs."
+    VERSION="$LAST_INTEL_VERSION"
+  elif version_gt "$VERSION" "$LAST_INTEL_VERSION"; then
+    die "Doorman $VERSION needs a Mac with Apple silicon. The last version for Intel Macs is $LAST_INTEL_VERSION (--version $LAST_INTEL_VERSION)."
+  fi
 }
 
 bundle_id_of() {
@@ -263,6 +299,7 @@ main() {
   if [ "$UNINSTALL" -eq 1 ]; then
     uninstall
   else
+    choose_version_for_intel
     install
   fi
 }

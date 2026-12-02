@@ -63,9 +63,9 @@ jobs:
       - name: Test
         run: scripts/test.sh
 
-      - name: Build universal app
+      - name: Build app (Apple silicon)
         env:
-          UNIVERSAL: "1"
+          ARCH: arm64
         run: |
           scripts/build-app.sh release
           lipo -archs dist/Doorman.app/Contents/MacOS/Doorman
