@@ -1,16 +1,37 @@
-# 提交前检查。安装一次：brew install pre-commit && pre-commit install
-# 手动全量运行：pre-commit run --all-files
+# 本地检查：在提交和推送之前先跑一遍 CI 会跑的检查。
+# 安装一次：brew install pre-commit shellcheck actionlint && pre-commit install
+#   （提交前、推送前两个钩子都会装上）
+# 手动全量运行提交前的检查：pre-commit run --all-files
+# 手动全量运行推送前的检查：pre-commit run --all-files --hook-stage pre-push
+# 临时跳过：git commit --no-verify / git push --no-verify（CI 照样会跑）
+#
+# 提交前只跑几秒内能完成的检查；单测较慢，推送前才跑，且只在推送的提交改到代码、install.sh
+# 或 scripts/ 时跑（单测会读 install.sh、执行 scripts/make-appcast.sh）。只删文件的提交不会触发
+# 按路径判断的检查，这种改动后手动跑一次推送前的检查。
+# 与 CI 的差异：本地 Swift 格式是严格模式（CI 暂为只提示）；没装 shellcheck/actionlint 时
+# scripts/lint.sh 会跳过它们（CI 上会失败）；release 构建、冒烟测试、打 DMG 只在 CI 跑。
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
 repos:
+  # 其中几个上游默认也会在推送前跑，所以显式写明 stages。两个修复类钩子会直接改文件并中止提交，
+  # git add 修改后再提交即可。
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
     hooks:
       - id: trailing-whitespace
+        stages: [pre-commit]
       - id: end-of-file-fixer
+        stages: [pre-commit]
       - id: check-yaml
+        stages: [pre-commit]
       - id: check-merge-conflict
+        stages: [pre-commit]
       - id: check-added-large-files
         args: [--maxkb=2048]
+        stages: [pre-commit]
       - id: detect-private-key
+        stages: [pre-commit]
 
   - repo: local
     hooks:
@@ -21,3 +42,14 @@ repos:
         language: script
         pass_filenames: false
         always_run: true
+
+      # 推送前：CI build-and-test 任务里的单测。--force-resolved-versions 对应 CI 的
+      # "Resolve dependencies"：Package.resolved 与 Package.swift 对不上时直接失败，不改写锁文件。
+      - id: doorman-test
+        name: scripts/test.sh
+        entry: scripts/test.sh
+        args: [--force-resolved-versions]
+        language: script
+        files: ^(Sources/|Tests/|Package\.(swift|resolved)$|install\.sh$|scripts/)
+        pass_filenames: false
+        stages: [pre-push]

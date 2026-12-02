@@ -26,14 +26,29 @@ scripts/smoke-test.sh    # launch the packaged app and check it doesn't crash
 [DEVELOPMENT.md](DEVELOPMENT.md) (in Chinese) explains the architecture, the release process and
 the reasoning behind the lock pipeline in detail.
 
-### Pre-commit hook
+### Pre-commit and pre-push hooks
 
-CI runs `scripts/lint.sh` and fails on any finding. To run the same checks before every commit:
+`.pre-commit-config.yaml` runs most of CI's checks locally — `scripts/lint.sh` before every
+commit, and `scripts/test.sh` before a push that changes the code, `install.sh` or `scripts/`
+(the tests read `install.sh` and run `scripts/make-appcast.sh`):
 
 ```sh
 brew install pre-commit shellcheck actionlint
-pre-commit install
+pre-commit install   # installs both hooks; run it again if you installed the older pre-commit-only hook
 ```
+
+How they differ from CI:
+
+- Swift formatting is enforced locally, while CI only warns about it for now.
+- `scripts/lint.sh` skips ShellCheck and actionlint when they are not installed; CI fails instead.
+- The release build, the launch smoke test and the DMG run only in CI.
+- Housekeeping that CI does not check also runs before a commit: trailing whitespace and
+  missing final newlines (fixed in place; `git add` the fix and commit again), YAML syntax,
+  merge conflict markers, large files and private keys.
+- A commit that only deletes files does not trigger the tests.
+
+`pre-commit run --all-files` runs the commit checks by hand, and adding `--hook-stage pre-push`
+runs the push checks. `--no-verify` skips them for one commit or push; CI still runs everything.
 
 ## Pull requests
 
