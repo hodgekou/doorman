@@ -21,14 +21,18 @@ scripts/make-icon.sh        # 重新生成 App 图标
 
 蓝牙、通知、登录项都需要以 `.app` 形式运行；直接 `swift run` 只适合看日志。
 
-### 提交前检查
+### 提交和推送前的检查
 
-格式化用工具链自带的 `swift format`（配置在 `.swift-format`），不需要另外安装。`scripts/lint.sh` 里的 shellcheck、actionlint 本机没装时会跳过，CI 上缺了会失败。想在每次提交前自动跑一遍：
+格式化用工具链自带的 `swift format`（配置在 `.swift-format`），不需要另外安装。`scripts/lint.sh` 里的 shellcheck、actionlint 本机没装时会跳过，CI 上缺了会失败。想在本地自动跑一遍（提交前跑 `scripts/lint.sh`；推送前在改到代码、`install.sh` 或 `scripts/` 时跑 `scripts/test.sh`，因为单测会读 `install.sh`、执行 `scripts/make-appcast.sh`）：
 
 ```sh
 brew install pre-commit shellcheck actionlint
-pre-commit install
+pre-commit install   # 提交前、推送前两个钩子都会装上；以前只装过提交前钩子的，再跑一次补上推送前钩子
 ```
+
+手动全量运行用 `pre-commit run --all-files`，加 `--hook-stage pre-push` 跑推送前的检查；临时跳过用 `--no-verify`，CI 照样会跑。
+
+和 CI 的差别：本地 Swift 格式是严格模式（CI 暂时只提示）；release 构建、启动冒烟测试、打 DMG 只在 CI 跑；只删文件的提交不会触发单测。另外提交前还会跑 CI 不查的几项：行尾空白和文件末尾换行（会直接改文件，`git add` 后重新提交）、YAML 语法、合并冲突标记、大文件、私钥。
 
 ## CI
 
