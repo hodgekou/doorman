@@ -70,6 +70,7 @@ struct MenuPopover: View {
         .padding(14)
         .font(AppFont.body)
         .frame(width: 350)
+        .background(WindowHeightFitter())
         .background(WindowReader { model.registerInterfaceWindow($0) })
         .environment(\.locale, L10n.locale)
     }

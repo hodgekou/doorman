@@ -210,10 +210,8 @@ struct PermissionRow: View {
             case .notDetermined:
                 Button(L("允许…"), action: action).buttonStyle(.borderedProminent).controlSize(.small)
             case .denied:
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(L("已拒绝")).foregroundStyle(.red).font(AppFont.caption.weight(.semibold))
-                    Button(L("打开系统设置"), action: action).controlSize(.small)
-                }
+                // 「打开系统设置」本身就说明还没授权，不再额外标「已拒绝」。
+                Button(L("打开系统设置"), action: action).controlSize(.small)
             }
         }
         .padding(.vertical, 4)
@@ -485,6 +483,84 @@ struct WindowReader: NSViewRepresentable {
     }
 }
 
+// MARK: - 弹出窗口高度贴合内容
+
+/// MenuBarExtra(.window) 的窗口会随内容变高，但内容变矮（横幅消失、更新提示变短）时不一定跟着缩，
+/// SwiftUI 会把内容居中放进偏高的窗口，上下各留一条空白。
+/// 把它作为根视图的 background：它的尺寸就是内容尺寸，高度一变就把窗口高度对齐回内容，顶边（贴着菜单栏）不动。
+struct WindowHeightFitter: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { FittingView() }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? FittingView)?.scheduleFit()
+    }
+
+    /// 窗口要贴合到 `contentHeight` 时的新 frame；已经贴合（差值不到半个点）时返回 nil。
+    static func fittedFrame(window frame: NSRect, currentContentHeight: CGFloat, contentHeight: CGFloat) -> NSRect? {
+        guard contentHeight > 0, abs(currentContentHeight - contentHeight) >= 0.5 else { return nil }
+        let height = frame.height - currentContentHeight + contentHeight
+        return NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
+    private final class FittingView: NSView {
+        private var fitScheduled = false
+        private weak var observedWindow: NSWindow?
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            scheduleFit()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            if let observedWindow {
+                center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: observedWindow)
+            }
+            observedWindow = window
+            if let window {
+                // 弹窗收起期间内容可能已经变矮；每次重新显示时再对齐一次。
+                // selector 形式的观察者在本视图释放时由系统自动移除。
+                center.addObserver(
+                    self,
+                    selector: #selector(windowOcclusionChanged),
+                    name: NSWindow.didChangeOcclusionStateNotification,
+                    object: window
+                )
+            }
+            scheduleFit()
+        }
+
+        @objc private func windowOcclusionChanged(_ note: Notification) {
+            scheduleFit()
+        }
+
+        /// 推迟到本轮布局结束后再改窗口，避免在 SwiftUI 布局过程中重入。
+        func scheduleFit() {
+            guard !fitScheduled else { return }
+            fitScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.fitScheduled = false
+                self.fit()
+            }
+        }
+
+        private func fit() {
+            guard let window else { return }
+            let current = window.contentRect(forFrameRect: window.frame).height
+            guard
+                let frame = WindowHeightFitter.fittedFrame(
+                    window: window.frame,
+                    currentContentHeight: current,
+                    contentHeight: bounds.height
+                )
+            else { return }
+            window.setFrame(frame, display: true)
+        }
+    }
+}
+
 // MARK: - 表单脚注
 
 /// grouped Form 的 footer 默认右对齐，长句读起来别扭；统一左对齐。
@@ -565,9 +641,12 @@ struct Term: View {
         self.help = help
     }
 
+    /// 问号推到所在列的右侧：同一列里标签长短不一时问号也能对齐。
+    /// 放进 Grid 时要给 Grid 加 `.fixedSize(horizontal: true, vertical: false)`，列宽按最长标签算，不去抢整行宽度。
     var body: some View {
         HStack(spacing: 4) {
             Text(title).foregroundStyle(.secondary)
+            Spacer(minLength: 4)
             HelpTip(help)
         }
     }
