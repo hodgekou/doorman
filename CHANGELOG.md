@@ -9,6 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - The menu bar window no longer keeps blank space above and below its content after a banner disappears.
 - Diagnostics: the help icons and the diagnostic log line up in columns, and the ①②③ step numbers are gone from the labels.
 - Settings: a permission that was denied now shows only the Open System Settings button, without a separate "Denied" label.
+- Buttons no longer look squeezed: button text and button height now match. The settings sidebar icons line up with their labels, and headings are lighter.
 
 ## [0.3.3] - 2026-12-01
 

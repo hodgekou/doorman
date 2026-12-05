@@ -117,7 +117,7 @@ struct OnboardingView: View {
                 .resizable()
                 .frame(width: 96, height: 96)
             VStack(spacing: 8) {
-                Text(L("离开工位，Mac 自动锁好")).font(AppFont.largeTitle.weight(.bold))
+                Text(L("离开工位，Mac 自动锁好")).font(AppFont.largeTitle)
                 Text(L("Doorman 通过你随身带的 Apple Watch 或 iPhone 判断你是否在电脑旁。"))
                     .foregroundStyle(.secondary)
             }
@@ -196,6 +196,7 @@ struct OnboardingView: View {
                     state.testedLock = true
                     model.lockNow()
                 }
+                .standardButton()
                 Text(lockTestResult)
                     .font(AppFont.callout)
                     .foregroundStyle(.secondary)
@@ -217,6 +218,7 @@ struct OnboardingView: View {
                     NSWorkspace.shared.open(url)
                 }
             }
+            .standardButton()
         }
     }
 
@@ -234,11 +236,11 @@ struct OnboardingView: View {
             Spacer()
             if state.step != .welcome {
                 Button(L("返回")) { move(-1) }
-                    .controlSize(.large)
+                    .standardButton()
             }
             Button(primaryTitle) { advance() }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .standardButton()
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canContinue)
         }
@@ -290,7 +292,7 @@ struct OnboardingView: View {
 
     private func stepTitle(_ title: String, _ subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(AppFont.title.weight(.bold))
+            Text(title).font(AppFont.title)
             Text(subtitle).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -299,10 +301,10 @@ struct OnboardingView: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(AppFont.title2)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.secondary)
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(AppFont.body.weight(.semibold))
+                Text(title).font(AppFont.body.weight(.medium))
                 Text(detail).foregroundStyle(.secondary).font(AppFont.callout)
             }
         }
