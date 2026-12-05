@@ -594,15 +594,15 @@ private struct DiagnosticsPane: View {
             Text(L("实时状态")).font(AppFont.headline)
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
                 GridRow {
-                    Term(L("① 设备在场"), Glossary.presence)
+                    Term(L("设备在场"), Glossary.presence)
                     StatusPill(text: model.presence.title, tone: model.presence.tone)
                     Term(L("活动守卫"), Glossary.gate)
                     StatusPill(text: model.gatePhase.title, tone: model.gatePhase.tone)
                 }
                 GridRow {
-                    Term(L("② 锁屏请求"), Glossary.request)
+                    Term(L("锁屏请求"), Glossary.request)
                     StatusPill(text: model.attempt.title, tone: model.attempt.tone)
-                    Term(L("③ 会话"), Glossary.session)
+                    Term(L("会话"), Glossary.session)
                     StatusPill(text: model.session.title, tone: model.session == .locked ? .info : .neutral)
                 }
                 GridRow {
@@ -618,6 +618,7 @@ private struct DiagnosticsPane: View {
                     Text(L("%d 次（本次运行）", model.autoLockCalls)).monospacedDigit()
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
             .font(AppFont.callout)
         }
         .card(padding: 16)
@@ -654,20 +655,23 @@ private struct DiagnosticsPane: View {
             if model.log.entries.isEmpty {
                 Text(L("暂无记录")).foregroundStyle(.secondary).font(AppFont.callout)
             }
-            LazyVStack(alignment: .leading, spacing: 6) {
+            // 用 Grid 按列对齐：日期长短不一（9:48:28 / 23:12:24）时，后面的图标和文字也排成整齐的列。
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 6) {
                 ForEach(Array(model.log.entries.reversed())) { entry in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    GridRow {
+                        // 只有最后的备注列可以换行；前几列固定单行，宽度不够时不会被压成两行。
                         Text(L10n.dateTime(entry.date))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .fixedSize()
                         Image(systemName: entry.kind.symbol)
                             .foregroundStyle(entry.kind.tone.color)
                             .frame(width: 16)
-                        Text(entry.kind.title)
-                        Text(entry.reason?.title ?? "").foregroundStyle(.secondary)
-                        if let latency = entry.latencySeconds {
-                            Text(String(format: L("%.1f 秒"), latency)).monospacedDigit()
-                        }
+                        Text(entry.kind.title).fixedSize()
+                        Text(entry.reason?.title ?? "").foregroundStyle(.secondary).fixedSize()
+                        Text(entry.latencySeconds.map { String(format: L("%.1f 秒"), $0) } ?? "")
+                            .monospacedDigit()
+                            .fixedSize()
                         Text(entry.note ?? "")
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
