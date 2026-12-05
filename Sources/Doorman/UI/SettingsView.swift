@@ -55,8 +55,9 @@ struct SettingsView: View {
             List(selection: $model.settingsSection) {
                 ForEach(SettingsSection.allCases) { section in
                     Label(section.title, systemImage: section.symbol)
+                        .labelStyle(SidebarLabelStyle())
                         .font(AppFont.sidebar)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                         .tag(section)
                 }
             }
@@ -118,7 +119,7 @@ private struct OverviewPane: View {
             Spacer()
             if model.paused {
                 Button(L("恢复保护")) { model.resume() }
-                    .controlSize(.large)
+                    .standardButton()
             }
             Button {
                 model.lockNow()
@@ -126,7 +127,7 @@ private struct OverviewPane: View {
                 Label(L("立即锁屏"), systemImage: "lock.fill")
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .standardButton()
         }
     }
 
@@ -150,6 +151,7 @@ private struct OverviewPane: View {
                         .foregroundStyle(.secondary)
                     Button(L("选择设备")) { model.settingsSection = .devices }
                         .buttonStyle(.borderedProminent)
+                        .standardButton()
                 }
                 .frame(maxWidth: .infinity, minHeight: 180)
             } else {
@@ -243,7 +245,7 @@ private struct DevicesPane: View {
                         }
                         Spacer()
                         SignalBars(rssi: model.estimate).font(AppFont.title3)
-                        Button(L("停止使用")) { model.unbind() }
+                        Button(L("停止使用")) { model.unbind() }.compactButton()
                     }
                     .padding(.vertical, 4)
                     TextField(
@@ -475,6 +477,7 @@ private struct PermissionsPane: View {
                         NSWorkspace.shared.open(url)
                     }
                 }
+                .compactButton()
             } header: {
                 Text(L("回来时怎么解锁"))
             }
@@ -499,20 +502,20 @@ private struct PermissionsPane: View {
             switch model.updater.status {
             case .readyToInstall:
                 Button(L("跳过此版本")) { model.updater.skipCurrentUpdate() }
-                    .controlSize(.small)
+                    .compactButton()
                 Button(L("安装并重启")) { model.updater.confirmInstallAndRestart() }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .compactButton()
             case .updateAvailable:
                 Button(L("下载更新")) { model.updater.downloadAvailableUpdate() }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .compactButton()
             case .checking, .preparing, .verifyingBeforeInstall, .installing:
                 ProgressView()
                     .controlSize(.small)
             case .idle, .upToDate, .failed:
                 Button(L("立即检查更新")) { model.updater.checkNow() }
-                    .controlSize(.small)
+                    .compactButton()
             }
         }
         .padding(.vertical, 2)
@@ -637,9 +640,9 @@ private struct DiagnosticsPane: View {
             Text(model.lockMethodStatus).font(AppFont.caption).foregroundStyle(.secondary)
             HStack {
                 if model.settings.lockMethod == .shortcut, !model.lockMethodCanLock {
-                    Button(L("申请辅助功能权限")) { model.requestAccessibilityPermission() }
+                    Button(L("申请辅助功能权限")) { model.requestAccessibilityPermission() }.standardButton()
                 }
-                Button(L("立即测试锁屏")) { model.lockNow() }
+                Button(L("立即测试锁屏")) { model.lockNow() }.standardButton()
             }
         }
         .card(padding: 16)
@@ -650,7 +653,7 @@ private struct DiagnosticsPane: View {
             HStack {
                 Text(L("诊断记录")).font(AppFont.headline)
                 Spacer()
-                Button(L("清除")) { model.clearLog() }
+                Button(L("清除")) { model.clearLog() }.compactButton()
             }
             if model.log.entries.isEmpty {
                 Text(L("暂无记录")).foregroundStyle(.secondary).font(AppFont.callout)

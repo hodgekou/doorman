@@ -95,6 +95,7 @@ struct DevicePicker: View {
                     onBound?()
                 }
                 .buttonStyle(.borderedProminent)
+                .standardButton()
                 .disabled(selected == nil || selected?.id == model.settings.boundDeviceID)
             }
             .font(AppFont.callout)

@@ -125,7 +125,7 @@ struct MenuPopover: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .standardButton()
 
             if model.paused {
                 Button {
@@ -133,7 +133,7 @@ struct MenuPopover: View {
                 } label: {
                     Label(L("恢复"), systemImage: "play.fill")
                 }
-                .controlSize(.large)
+                .standardButton()
             } else {
                 Menu {
                     Button(L("15 分钟")) { model.pause(minutes: 15) }
@@ -145,7 +145,7 @@ struct MenuPopover: View {
                     Label(L("暂停"), systemImage: "pause.fill")
                 }
                 .menuStyle(.borderedButton)
-                .controlSize(.large)
+                .standardButton()
                 .fixedSize()
                 .disabled(model.settings.boundDeviceID == nil)
             }
@@ -216,11 +216,11 @@ struct MenuPopover: View {
                         model.updater.confirmInstallAndRestart()
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .compactButton()
                     Button(L("跳过此版本")) {
                         model.updater.skipCurrentUpdate()
                     }
-                    .controlSize(.small)
+                    .compactButton()
                     Spacer()
                 }
             }
@@ -248,11 +248,11 @@ struct MenuPopover: View {
                         model.updater.downloadAvailableUpdate()
                     }
                     .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .compactButton()
                     Button(L("跳过此版本")) {
                         model.updater.skipCurrentUpdate()
                     }
-                    .controlSize(.small)
+                    .compactButton()
                     Spacer()
                 }
             }
@@ -322,7 +322,7 @@ struct MenuPopover: View {
                     .font(AppFont.caption)
                 Spacer()
                 Button(L("知道了")) { model.updater.clearTransientNotice() }
-                    .controlSize(.small)
+                    .compactButton()
             }
             .padding(10)
             .background(
