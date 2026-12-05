@@ -496,7 +496,8 @@ struct WindowHeightFitter: NSViewRepresentable {
     }
 
     /// 窗口要贴合到 `contentHeight` 时的新 frame；已经贴合（差值不到半个点）时返回 nil。
-    static func fittedFrame(window frame: NSRect, currentContentHeight: CGFloat, contentHeight: CGFloat) -> NSRect? {
+    /// 纯计算，不碰 UI：标 nonisolated，测试可以在任意线程调用（新版编译器把 NSViewRepresentable 推断为 MainActor）。
+    nonisolated static func fittedFrame(window frame: NSRect, currentContentHeight: CGFloat, contentHeight: CGFloat) -> NSRect? {
         guard contentHeight > 0, abs(currentContentHeight - contentHeight) >= 0.5 else { return nil }
         let height = frame.height - currentContentHeight + contentHeight
         return NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
