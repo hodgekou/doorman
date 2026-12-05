@@ -46,10 +46,10 @@ enum Product: String, CaseIterable, Identifiable {
 
     var tagline: String {
         switch self {
-        case .doorman: return L("人一走，Mac 自动锁屏。")
-        case .keyfari: return L("键盘驱动导航：敲标签即可点击任何元素。")
-        case .gitDiff: return L("轻量的桌面 Git 客户端，支持 macOS 和 Windows。")
-        case .weread2notion: return L("微信读书 → Notion 自动同步书架、划线与笔记。")
+        case .doorman: return L("人一走，Mac 自动锁屏")
+        case .keyfari: return L("键盘驱动导航：敲标签即可点击任何元素")
+        case .gitDiff: return L("轻量的桌面 Git 客户端，支持 macOS 和 Windows")
+        case .weread2notion: return L("微信读书 → Notion 自动同步书架、划线与笔记")
         }
     }
 }

@@ -168,7 +168,7 @@ struct IssueBanner: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button(actionTitle, action: action)
-                .controlSize(.small)
+                .compactButton()
         }
         .padding(10)
         .background(
@@ -191,7 +191,7 @@ struct PermissionRow: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(AppFont.title3)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.secondary)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(AppFont.body.weight(.medium))
@@ -208,10 +208,10 @@ struct PermissionRow: View {
             case .notNeeded:
                 Text(L("不需要")).foregroundStyle(.secondary).font(AppFont.callout)
             case .notDetermined:
-                Button(L("允许…"), action: action).buttonStyle(.borderedProminent).controlSize(.small)
+                Button(L("允许…"), action: action).buttonStyle(.borderedProminent).compactButton()
             case .denied:
                 // 「打开系统设置」本身就说明还没授权，不再额外标「已拒绝」。
-                Button(L("打开系统设置"), action: action).controlSize(.small)
+                Button(L("打开系统设置"), action: action).compactButton()
             }
         }
         .padding(.vertical, 4)
@@ -381,7 +381,6 @@ struct SupportStarRow: View {
                         Text(primaryTitle)
                             .lineLimit(1)
                     }
-                    .frame(height: 20)
                     .padding(.horizontal, 4)
                 }
                 .buttonStyle(.bordered)
@@ -391,12 +390,13 @@ struct SupportStarRow: View {
                 Button(action: onOpenBrowser) {
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 12, weight: .medium))
-                        .frame(width: 16, height: 20)
+                        .frame(width: 16)
                 }
                 .buttonStyle(.bordered)
                 .help(L("在浏览器中打开 GitHub 仓库"))
                 .accessibilityLabel(Text(L("在浏览器中打开 GitHub 仓库")))
             }
+            .compactButton()
             .fixedSize()
         }
         .padding(.vertical, 4)
@@ -419,7 +419,7 @@ struct LinkRow: View {
                 HStack(spacing: 12) {
                     Image(systemName: symbol)
                         .font(AppFont.title3)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.secondary)
                         .frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(AppFont.body.weight(.medium)).foregroundStyle(.primary)
@@ -587,8 +587,8 @@ struct FooterText: View {
 /// 全局字号。macOS HIG 默认正文 13pt、辅助文字 10–12pt，桌面距离下偏小；
 /// 这里整体放大到主流 Mac 效率类 App 的水平：正文 15pt，辅助文字不低于 12pt。
 enum AppFont {
-    static let largeTitle = Font.system(size: 30, weight: .bold)
-    static let title = Font.system(size: 24, weight: .bold)
+    static let largeTitle = Font.system(size: 28, weight: .semibold)
+    static let title = Font.system(size: 24, weight: .semibold)
     static let title2 = Font.system(size: 20, weight: .semibold)
     static let title3 = Font.system(size: 17, weight: .regular)
     static let headline = Font.system(size: 16, weight: .semibold)
@@ -597,6 +597,37 @@ enum AppFont {
     static let caption = Font.system(size: 13)
     static let caption2 = Font.system(size: 12)
     static let sidebar = Font.system(size: 15)
+}
+
+// MARK: - 按钮尺寸
+
+extension View {
+    /// 系统按钮的边框高度只由 controlSize 决定，字号却继承页面的 15pt 正文：
+    /// small 边框里放 15pt 字会被挤扁。按钮一律用下面两档，让字号和边框成对出现。
+
+    /// 常规按钮：15pt 正文配 large 边框。
+    func standardButton() -> some View {
+        controlSize(.large)
+    }
+
+    /// 行内的小按钮（横幅、权限行、更新行里的操作）：13pt 配 regular 边框，即系统默认的字号与边框搭配。
+    func compactButton() -> some View {
+        controlSize(.regular).font(AppFont.caption)
+    }
+}
+
+// MARK: - 侧栏
+
+/// 设置窗口侧栏的行：图标占固定宽度、与文字固定间距 8，所有标签从同一条竖线开始。
+/// 系统 Label 的间距不随字号放大，15pt 字号下图标会贴着文字。
+struct SidebarLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon
+                .frame(width: 20, alignment: .center)
+            configuration.title
+        }
+    }
 }
 
 // MARK: - 帮助问号
